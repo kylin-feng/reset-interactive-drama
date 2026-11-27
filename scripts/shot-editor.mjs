@@ -1,0 +1,27 @@
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import puppeteer from 'puppeteer-core';
+const html = await readFile('dist/index.html');
+const server = http.createServer((_q,res)=>{res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html);});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const b = await puppeteer.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:'new',defaultViewport:{width:1440,height:900}});
+const p = await b.newPage();
+await p.goto(`http://127.0.0.1:${server.address().port}/`,{waitUntil:'domcontentloaded'});
+await new Promise(r=>setTimeout(r,500));
+await p.screenshot({path:'e2e/shot-title.png'});
+await p.evaluate(()=>[...document.querySelectorAll('button')].find(x=>x.textContent.includes('开始新游戏'))?.click());
+await new Promise(r=>setTimeout(r,2200));
+await p.evaluate(()=>document.querySelector('#edit-toggle')?.click());
+await new Promise(r=>setTimeout(r,300));
+await p.evaluate(()=>[...document.querySelectorAll('#edit-dock button')].find(x=>x.textContent.includes('编辑全部文字'))?.click());
+await new Promise(r=>setTimeout(r,400));
+await p.screenshot({path:'e2e/shot-textpack.png'});
+// 选中一个元素展示“点哪改哪”
+await p.evaluate(()=>document.querySelector('.modal .ed-btn')?.click());
+await new Promise(r=>setTimeout(r,300));
+const t = await p.$('.scene-title');
+if (t) await t.click();
+await new Promise(r=>setTimeout(r,300));
+await p.screenshot({path:'e2e/shot-inspector.png'});
+console.log('shots ok');
+await b.close(); server.close();
