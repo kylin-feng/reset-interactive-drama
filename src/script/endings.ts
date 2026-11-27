@@ -12,7 +12,7 @@ export interface EndingBeat {
 }
 
 export interface EndingDef {
-  id: 'A' | 'B' | 'C' | 'D';
+  id: EndingKey;
   title: string;
   card: string;
   extra: string;
@@ -35,7 +35,10 @@ function resolveBeats(raws: RawBeat[], s: GameState): EndingBeat[] {
   return out;
 }
 
-function ending(id: 'A' | 'B' | 'C' | 'D'): EndingDef {
+export type EndingKey = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+export const ENDING_KEYS: EndingKey[] = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+function ending(id: EndingKey): EndingDef {
   const def = T().endings[id];
   return {
     id,
@@ -46,11 +49,13 @@ function ending(id: 'A' | 'B' | 'C' | 'D'): EndingDef {
   };
 }
 
-export const ENDINGS: Record<'A' | 'B' | 'C' | 'D', EndingDef> = {
+export const ENDINGS: Record<EndingKey, EndingDef> = {
   A: ending('A'),
   B: ending('B'),
   C: ending('C'),
   D: ending('D'),
+  E: ending('E'),
+  F: ending('F'),
 };
 
 /** S12 代价账本（客观、不评善恶、不重复损失）。 */

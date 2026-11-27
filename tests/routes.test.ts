@@ -264,3 +264,88 @@ describe('非法路径与关键不变量', () => {
     expect(r.ok).toBe(false);
   });
 });
+
+// ---- 隐藏结局 E/F 与小游戏记分（V3 新增） ----
+describe('隐藏结局与小游戏', () => {
+  function toD03(w: 'SOLO' | 'JOINT', r1: 'A' | 'B' | 'C', r2: 'SELF' | 'AI', label: string, mini: Record<string, number>): Driver {
+    const d = new Driver();
+    d.act({ type: 'START_GAME' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S02' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'D01' });
+    d.act({ type: 'CHOOSE_WITHDRAWAL', w });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S04' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'G01' });
+    d.act({ type: 'OPEN_RESET', which: 1 });
+    d.act({ type: 'CONFIRM_DEAL', deal_id: `R1_${r1}`, nonce: 'n1' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S06' });
+    d.act({ type: 'EXECUTE_S06' });
+    d.act({ type: 'RECORD_RELATIONSHIP', label, text: '' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S08' });
+    for (const [game, score] of Object.entries(mini)) d.act({ type: 'RECORD_MINIGAME', game, score });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S09' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'G02' });
+    d.act({ type: 'OPEN_RESET', which: 2 });
+    d.act({ type: 'CONFIRM_DEAL', deal_id: `R2_${r2}`, nonce: 'n2' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S11' });
+    d.act({ type: 'FINISH_S11', pending: d.state.evidence.includes('APPROVAL') ? [] : ['APPROVAL'] });
+    expect(d.errors).toEqual([]);
+    expect(d.state.phase).toBe('D03');
+    return d;
+  }
+
+  it('E：B/C 路线 + 在意 + 拼图高分 → 可进入', () => {
+    const d = toD03('JOINT', 'C', 'AI', '在意', { puzzle: 85 });
+    expect(d.act({ type: 'CHOOSE_ENDING', ending: 'E' }).ok).toBe(true);
+    expect(d.state.ending).toBe('E');
+    expect(d.state.project_review).toBe('SUBMITTED');
+    expect(d.state.cost_ledger.map((c) => c.event_id)).toContain('JOINT_SIGNATURE');
+  });
+
+  it('E：拼图分数不够 → 拒绝', () => {
+    const d = toD03('JOINT', 'B', 'AI', '在意', { puzzle: 40 });
+    d.expectFail({ type: 'CHOOSE_ENDING', ending: 'E' }, '拼图不足不可进入 E');
+  });
+
+  it('E：动用李航账号（R1_A）→ 拒绝', () => {
+    const d = toD03('SOLO', 'A', 'AI', '在意', { puzzle: 100 });
+    d.expectFail({ type: 'CHOOSE_ENDING', ending: 'E' }, 'R1_A 不可进入 E');
+  });
+
+  it('F：R2_SELF + 呼吸高分 → 可进入，AI 保持在线', () => {
+    const d = toD03('SOLO', 'B', 'SELF', '沉默', { breath: 90 });
+    expect(d.act({ type: 'CHOOSE_ENDING', ending: 'F' }).ok).toBe(true);
+    expect(d.state.ai_status).toBe('ONLINE');
+  });
+
+  it('F：R2_AI（助手已注销）→ 拒绝', () => {
+    const d = toD03('SOLO', 'B', 'AI', '沉默', { breath: 100 });
+    d.expectFail({ type: 'CHOOSE_ENDING', ending: 'F' }, '助手注销后不可进入 F');
+  });
+
+  it('隐藏结局不能在第一/第二出口提前进入', () => {
+    const d = new Driver();
+    d.act({ type: 'START_GAME' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S02' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'D01' });
+    d.act({ type: 'CHOOSE_WITHDRAWAL', w: 'SOLO' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S04' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'G01' });
+    d.expectFail({ type: 'CHOOSE_ENDING', ending: 'E' }, 'G01 不可进入 E');
+    d.expectFail({ type: 'CHOOSE_ENDING', ending: 'F' }, 'G01 不可进入 F');
+  });
+
+  it('小游戏记分：截断到 0–100，保留最高分，结局后不可再记', () => {
+    const d = new Driver();
+    d.act({ type: 'START_GAME' });
+    d.act({ type: 'RECORD_MINIGAME', game: 'rhythm', score: 140 });
+    d.act({ type: 'RECORD_MINIGAME', game: 'rhythm', score: 30 });
+    expect(d.state.mini.rhythm).toBe(100);
+    d.act({ type: 'ADVANCE_PHASE', to: 'S02' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'D01' });
+    d.act({ type: 'CHOOSE_WITHDRAWAL', w: 'SOLO' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'S04' });
+    d.act({ type: 'ADVANCE_PHASE', to: 'G01' });
+    d.act({ type: 'CHOOSE_ENDING', ending: 'B' });
+    d.expectFail({ type: 'RECORD_MINIGAME', game: 'rhythm', score: 50 }, '结局后不可记分');
+  });
+});

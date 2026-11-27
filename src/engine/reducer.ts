@@ -5,6 +5,7 @@
 import type {
   Action, DispatchResult, EvidenceId, GameState, LedgerEntry, Phase, Withdrawal,
 } from './types';
+import { checkE, checkF } from './hidden';
 
 export function createGame(sessionId = newSessionId()): GameState {
   return {
@@ -36,6 +37,7 @@ export function createGame(sessionId = newSessionId()): GameState {
     cost_ledger: [],
     receipt_taken: false,
     ending: null,
+    mini: {},
   };
 }
 
@@ -101,7 +103,7 @@ export function dispatch(state: GameState, action: Action): DispatchResult {
 
   const next: GameState = { ...state, evidence: [...state.evidence], evidence_pending: [...state.evidence_pending],
     executed_deals: [...state.executed_deals], relationship_events: [...state.relationship_events],
-    cost_ledger: [...state.cost_ledger] };
+    cost_ledger: [...state.cost_ledger], mini: { ...(state.mini ?? {}) } };
   const bump = (): GameState => ({ ...next, state_version: next.state_version + 1 });
 
   switch (action.type) {
@@ -237,6 +239,22 @@ export function dispatch(state: GameState, action: Action): DispatchResult {
         }
         next.employment = 'LEFT';
         addCost(next, 'LEFT_CURRENT_JOB', 'E_B');
+      } else if (e === 'E' || e === 'F') {
+        if (state.phase !== 'D03') return err('隐藏结局只能在最终决定时提交');
+        const check = e === 'E' ? checkE(state) : checkF(state);
+        if (!check.ok) return err(`隐藏结局 ${e} 条件未满足：${check.reqs.filter((r) => !r.met).map((r) => r.text).join('；')}`);
+        if (state.offer === 'AVAILABLE') {
+          next.offer = 'WITHDRAWN';
+          addCost(next, 'OFFER_WITHDRAWN', `E_${e}`);
+        }
+        next.employment = 'UNRESOLVED';
+        if (e === 'E') {
+          next.project_review = 'SUBMITTED';
+          next.personal_record = 'OBJECTED';
+          addCost(next, 'JOINT_SIGNATURE', 'E_E');
+        } else {
+          addCost(next, 'THIRD_RESET_REFUSED', 'E_F');
+        }
       } else {
         if (state.review_window !== 'REOPENED')
           return err('复盘窗口未重开：C/D 需要第二次重启成功后才可进入');
@@ -259,6 +277,13 @@ export function dispatch(state: GameState, action: Action): DispatchResult {
       if (state.receipt_taken) return { ok: true, state }; // 幂等
       next.receipt_taken = true;
       return ok(bump()); // 取纸只推进结尾演出，登记在签署时已生效
+    }
+
+    case 'RECORD_MINIGAME': {
+      if (state.phase === 'TITLE' || state.ending !== null) return err('当前不在可记录小游戏的节点');
+      const score = Math.max(0, Math.min(100, Math.round(Number(action.score) || 0)));
+      next.mini[action.game] = Math.max(score, next.mini[action.game] ?? 0);
+      return ok(bump()); // 只记分，不改变剧情状态
     }
 
     case 'NEW_GAME': {

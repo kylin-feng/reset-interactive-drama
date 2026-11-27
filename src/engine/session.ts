@@ -12,6 +12,7 @@ export function loadSave(): GameState | null {
     const parsed = JSON.parse(raw) as GameState;
     if (typeof parsed?.session_id !== 'string' || typeof parsed?.state_version !== 'number')
       return null;
+    if (!parsed.mini || typeof parsed.mini !== 'object') parsed.mini = {}; // 旧存档兼容
     return parsed;
   } catch {
     return null;

@@ -28,7 +28,9 @@ export type EvidenceId =
 
 export type Reset1 = 'A' | 'B' | 'C';
 export type Reset2 = 'SELF' | 'AI';
-export type EndingId = 'A' | 'B' | 'C' | 'D';
+export type EndingId = 'A' | 'B' | 'C' | 'D' | 'E' | 'F';
+/** 隐藏结局：E 联名重启 / F 第三次重启（由小游戏成绩与关系解锁）。 */
+export const HIDDEN_ENDINGS: EndingId[] = ['E', 'F'];
 
 export type Phase =
   | 'TITLE'
@@ -81,6 +83,8 @@ export interface GameState {
   cost_ledger: LedgerEntry[];
   receipt_taken: boolean;
   ending: EndingId | null;
+  /** 小游戏成绩（0–100，跳过记 0）。不参与 58 条主路径比对。 */
+  mini: Record<string, number>;
 }
 
 /** 每个会改变状态的动作都携带 session 与版本；reducer 校验后原子应用。 */
@@ -100,6 +104,7 @@ export type Action =
   | ({ type: 'FINISH_S11'; pending: EvidenceId[] } & Envelope)
   | ({ type: 'CHOOSE_ENDING'; ending: EndingId } & Envelope)
   | ({ type: 'TAKE_RECEIPT' } & Envelope)
+  | ({ type: 'RECORD_MINIGAME'; game: string; score: number } & Envelope)
   | ({ type: 'NEW_GAME'; } & Pick<Envelope, 'session_id'>);
 
 export type DispatchResult =

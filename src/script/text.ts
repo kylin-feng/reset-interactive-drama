@@ -44,7 +44,7 @@ export interface EndingText {
 
 export interface TextPack {
   _meta: { version: number; note: string };
-  characters: Record<string, { name: string; species: string; role: string }>;
+  characters: Record<string, { name: string; species: string; role: string; bio?: string }>;
   scenes: Record<string, SceneText>;
   s10: {
     title: string;
@@ -70,6 +70,8 @@ export interface TextPack {
   costEvents: Record<string, { title: string; payers: string[]; gain?: string }>;
   endings: Record<string, EndingText>;
   endingsExtra: Record<string, string>;
+  endingHints?: Record<string, string>;
+  minigameText?: Record<string, { intro: string; win: string; lose: string }>;
   ledger: {
     rows: Record<string, string>;
     employment: Record<string, string>;
