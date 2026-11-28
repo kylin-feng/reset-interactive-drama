@@ -14,7 +14,7 @@ import { G02_MANAGER_OFFER, sceneFor, type Beat, type SceneDef } from '../script
 import { ENDING_KEYS, ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '../script/endings';
 import { progress } from './progress';
 import {
-  buildPanel, clear, dialogueLine, el, motionReduced, narration, openHistory, openSettings,
+  clear, dialogueLine, el, motionReduced, narration, openHistory, openSettings,
   pushHistory, resetTransition, sysLine, toast, typingDelay,
 } from './components';
 import { audio, type AmbienceId } from './audio';
@@ -308,7 +308,7 @@ interface StageParts {
   cg: HTMLElement | null;
 }
 
-function stageBase(spec: StageSpec, sceneId?: string): StageParts {
+function stageBase(spec: StageSpec, sceneId?: string, drama = false): StageParts {
   const nodes: HTMLElement[] = [];
   const bgPos = spec.bgPos ?? 'center';
   const bgSize = spec.bgSize ?? 'cover';
@@ -336,7 +336,7 @@ function stageBase(spec: StageSpec, sceneId?: string): StageParts {
   }
 
   let cg: HTMLElement | null = null;
-  if (spec.cg && spec.cgFull) {
+  if (!drama && spec.cg && spec.cgFull) {
     cg = el('div', { class: 'stage-cg' },
       el('div', { class: 'cg-img', style: `background-image:url(${spec.cg})` }));
     nodes.push(cg);
@@ -352,12 +352,12 @@ function stageBase(spec: StageSpec, sceneId?: string): StageParts {
   if (spec.reflection) nodes.push(el('div', { class: 'glass-reflection', style: `--reflect:url(${spec.bg})` }));
 
   const cast = el('div', { class: 'cast-layer' });
-  nodes.push(cast);
+  if (!drama) nodes.push(cast); // 影视剧正片不放立绘
 
   let ai: HTMLElement | null = null;
   if (spec.cast.includes('ai')) {
     ai = el('div', { class: 'ai-terminal' });
-    nodes.push(ai);
+    if (!drama) nodes.push(ai); // 影视剧正片不放 AI 头像框
   }
 
   const hud = el('div', { class: `hud-overlay ${spec.hudTone ?? 'cold'}` });
@@ -812,8 +812,7 @@ class ScenePlayer {
   private readonly spec: StageSpec;
   private readonly s: GameState;
   private readonly exit: SceneExit | null;
-  private readonly log: HTMLElement;
-  private readonly panelHost: HTMLElement;
+  private readonly sub: HTMLElement;
   private readonly dlg: HTMLElement;
   private readonly castLayer: HTMLElement;
   private readonly aiEl: HTMLElement | null;
@@ -841,7 +840,7 @@ class ScenePlayer {
     this.spec = specFor(scene);
     this.s = s;
     this.exit = exit;
-    const parts = stageBase(this.spec, scene.id);
+    const parts = stageBase(this.spec, scene.id, true);
     this.castLayer = parts.cast;
     this.aiEl = parts.ai;
     this.hud = parts.hud;
@@ -856,9 +855,12 @@ class ScenePlayer {
         el('span', { class: 'scene-tag' }, `${scene.id}`),
         el('span', { class: 'scene-title' }, scene.title),
         el('span', { class: 'scene-time' }, scene.time)),
-      el('div', { class: 'scene-body' },
-        (this.panelHost = el('div', { class: 'panel-host' })),
-        (this.log = el('div', { class: 'beat-log' }))),
+      // 影视剧：画面（视频/静帧）+ 字幕，不再有滚动文字框。
+      (this.sub = el('div', { class: 'subtitle-host' })),
+      // 兼容保留（隐藏）：打字机目标仍存在，不破坏回顾。
+      el('div', { class: 'scene-body', style: 'display:none' },
+        el('div', { class: 'panel-host' }),
+        el('div', { class: 'beat-log' })),
       (this.dlg = el('div', { class: 'dlg-box' }, el('div', { class: 'beat-actions' }))));
 
     // 影游节奏：自动推进，不靠点击翻页。只保留「暂停」与「跳过本段」。
@@ -956,41 +958,37 @@ class ScenePlayer {
   }
 
   private showBeat(b: Beat): void {
+    // 影视剧：一切节拍都以字幕呈现；文字框与卡片不再出现。
+    const say = (node: HTMLElement): void => {
+      clear(this.sub);
+      this.sub.append(node);
+    };
     if (b.k === 'panel') {
-      clear(this.panelHost);
-      this.panelHost.append(buildPanel(b.panel, this.s));
       audio.play('paper');
+      const p = T().panels?.[b.panel] as { title?: string } | undefined;
+      say(el('div', { class: 'sub-line sub-sys' }, `◆ 档案 · ${p?.title ?? b.panel}`));
       this.scrollLog();
       return;
     }
     if (b.k === 'video') {
       audio.play('whoosh');
-      // 上传了对应视频就真播；没有就退回占位说明，保证不崩。
       const slotKey = `video/${b.id}`;
       const hasVideo = isVideo(slotKey);
-      const card = el('div', { class: `video-slot${hasVideo ? ' has-video' : ''}` });
       if (hasVideo) {
-        const v = mediaNode(slotKey, 'video-player') as HTMLVideoElement;
-        v.autoplay = true;
-        v.muted = true;
-        v.loop = true;
-        v.playsInline = true;
-        card.append(v);
+        // 回放即画面：全屏盖一层播这段视频，播的字幕只留一行提示。
+        const replay = el('div', { class: 'stage-replay' },
+          mediaNode(slotKey, 'stage-replay-el'));
+        this.host.append(replay);
+        window.setTimeout(() => { if (replay.isConnected) replay.remove(); }, 6200);
       }
-      card.append(
-        el('b', {}, `${b.id} · 现场回放`),
-        el('span', { class: 'video-note', title: b.note }, hasVideo ? '播放中' : '自动播放'),
-        el('span', { class: 'video-frame' }, hasVideo ? '上传视频 · 静音循环' : 'REPLAY · 24 FPS · 2.39:1'));
-      this.log.append(card);
-      // 视频本身就是画面主体：有视频时不再叠静态特写（会盖住视频、且看着像旧素材）。
-      // 只有退回占位说明时，才用特写补一个视觉落点。
-      if (!hasVideo && this.spec.cutin && this.spec.cutinOnVideo) this.showCutin();
+      say(el('div', { class: 'sub-line sub-sys' },
+        hasVideo ? `${b.id} · 现场回放 ▶` : `${b.id} · 现场回放（等待视频上传 · ${slotKey}）`));
       this.scrollLog();
       return;
     }
     const node = b.k === 'line' ? dialogueLine(b.who, b.text, b.仿声)
       : b.k === 'nar' ? narration(b.text) : sysLine(b.text);
-    this.log.append(node);
+    say(node);
 
     if (b.k === 'line') {
       this.activate(b.who, !!b.仿声);

@@ -9,7 +9,7 @@ import { confirmPaper } from './assets';
 import { pickProjectDir, restoreProjectDir, writeTextJson,
 } from '../config/fs';
 import { dumpText, replaceText, resetText } from '../script/text';
-import { SLOTS, mediaUrl, setOverride, type Slot } from '../config/media';
+import { SLOTS, mediaUrl, setOverride, isVideo, type Slot } from '../config/media';
 
 const KEY = 'reset.editor.v3';
 
@@ -263,6 +263,53 @@ function buildDock(): HTMLElement {
   exportBtn.textContent = '导出修改';
   actions.append(resetBtn, copyBtn, exportBtn);
 
+  // ---- 场次视频上传（影视剧核心入口）----
+  const SCENE_IDS = ['S01', 'S02', 'S03', 'S04', 'S05', 'S06A', 'S06B', 'S06C', 'S08', 'S09', 'S10', 'S11'];
+  const videoBox = document.createElement('div');
+  videoBox.className = 'ed-media ed-scenevideos';
+  const videoTitle = document.createElement('div');
+  videoTitle.className = 'ed-media-title';
+  videoTitle.textContent = '场次视频（上传即全屏播放）';
+  videoBox.append(videoTitle);
+  const videoList = document.createElement('div');
+  videoList.className = 'ed-sv-list';
+  const refreshSv = (): void => {
+    videoList.replaceChildren();
+    for (const id of SCENE_IDS) {
+      const key = `video-scene/${id}`;
+      const row = document.createElement('div');
+      row.className = 'ed-sv-row';
+      const dot = document.createElement('span');
+      dot.className = `ed-sv-dot${isVideo(key) ? ' on' : ''}`;
+      const label = document.createElement('span');
+      label.className = 'ed-sv-name';
+      label.textContent = id;
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'video/*';
+      input.style.display = 'none';
+      const pick = document.createElement('button');
+      pick.className = 'ed-btn';
+      pick.textContent = isVideo(key) ? '重传' : '上传';
+      pick.onclick = () => input.click();
+      input.onchange = async () => {
+        const f = input.files?.[0];
+        if (!f) return;
+        try {
+          await setOverride(key, f);
+          toast(`已上传 ${id} 的视频（本机生效）`);
+          refreshSv();
+        } catch (e) {
+          toast('上传失败：' + (e instanceof Error ? e.message : String(e)));
+        }
+      };
+      row.append(dot, label, pick, input);
+      videoList.append(row);
+    }
+  };
+  refreshSv();
+  videoBox.append(videoList);
+
   const packRow = document.createElement('div');
   packRow.className = 'ed-actions';
   const packBtn = document.createElement('button');
@@ -289,7 +336,7 @@ function buildDock(): HTMLElement {
   mediaRow.append(mediaPick, mediaInput);
   mediaBox.append(mediaTitle, mediaRow);
 
-  body.append(textLabel, mediaBox, grid, tokenBox, packRow, actions);
+  body.append(textLabel, mediaBox, videoBox, grid, tokenBox, packRow, actions);
   host.append(head, target, body);
 
   /** 从元素反查素材槽位：img 的 src 或背景图 URL 与槽位当前 URL 对上。 */
