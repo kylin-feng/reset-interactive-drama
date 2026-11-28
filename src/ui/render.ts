@@ -4,10 +4,15 @@
 import type { EvidenceId, GameState, PureAction, Withdrawal } from '../engine/types';
 import { EVIDENCE_INFO, R1_DEALS, R2_DEALS } from '../engine/deals';
 import { aiEndpoint, legalDealsFor, negotiate, visibleRecordsFor, type AiContext } from '../engine/ai';
+import { checkE, checkF } from '../engine/hidden';
+import { MINI_AT_PHASE, runClock, runMini } from '../minigames';
+import { C } from '../config/gameConfig';
+import { isVideo, mediaNode, mediaUrl } from '../config/media';
 import { CHARACTERS, type CharId } from '../script/characters';
 import { T } from '../script/text';
 import { G02_MANAGER_OFFER, sceneFor, type Beat, type SceneDef } from '../script/scenes';
-import { ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '../script/endings';
+import { ENDING_KEYS, ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '../script/endings';
+import { progress } from './progress';
 import {
   buildPanel, clear, dialogueLine, el, motionReduced, narration, openHistory, openSettings,
   pushHistory, resetTransition, sysLine, toast, typingDelay,
@@ -31,7 +36,8 @@ import endA from '../assets/cg/end_a_morning.webp';
 import endB from '../assets/cg/end_b_gate.webp';
 import endC from '../assets/cg/end_c_review.webp';
 import endD from '../assets/cg/end_d_receipt.webp';
-import cutChenmo from '../assets/cine/chenmo_tired.webp';
+import endE from '../assets/cg/s02_atelier_warm.webp';
+import endF from '../assets/env/loop_corridor.webp';
 import cutShock from '../assets/cine/chenmo_shock.webp';
 import cutResolve from '../assets/cine/chenmo_resolve.webp';
 import standChenmo from '../assets/stand/chenmo.webp';
@@ -82,7 +88,6 @@ const STAGE: Record<string, StageSpec> = {
     hud: ['23:59 · 预演后台', '签名栏：空'], grain: .07, vig: .24,
     veil: 'radial-gradient(circle at 20% 50%, rgba(224,162,90,.18), transparent 34%), ' + NIGHT_VEIL,
     cg: cgSeam, cgFull: true,
-    cutin: { src: cutChenmo, cap: 'V01 · 23:59 后台' }, cutinOnVideo: true,
     reflection: true,
     cast: ['chenmo', 'wang', 'ai'], ambience: 'backstage',
     chapter: { no: 'ROUND 01', title: '第一轮', sub: '23:59 · 预演后台' },
@@ -213,7 +218,7 @@ const STAGE: Record<string, StageSpec> = {
   },
 };
 
-const ENDING_STAGE: Record<'A' | 'B' | 'C' | 'D', StageSpec> = {
+const ENDING_STAGE: Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F', StageSpec> = {
   A: {
     bg: endA, bgPos: '50% 48%', grade: 'ea', fx: 'zoomin',
     hud: ['次日 09:00 · 设计部', '新的确认：待本人同意'], grain: .03, vig: .10,
@@ -242,15 +247,32 @@ const ENDING_STAGE: Record<'A' | 'B' | 'C' | 'D', StageSpec> = {
     lamp: 'radial-gradient(circle at 66% 46%, rgba(224,138,60,.26), transparent 32%)',
     cast: [], ambience: 'night', cgId: ['end_d'],
   },
+  // E · 联名重启：暖光版房，两个人一起把裁掉的那一行写完整。
+  E: {
+    bg: endE, bgPos: '52% 46%', grade: 'ee', fx: 'zoomin',
+    hud: ['联名材料已提交', '项目核查立案 · 一份陈述，两个签名'], grain: .03, vig: .12,
+    veil: 'linear-gradient(180deg, rgba(24,18,10,.06), rgba(10,8,5,.18))',
+    lamp: 'radial-gradient(circle at 54% 40%, rgba(255,226,178,.16), transparent 40%)',
+    reflection: true, cast: [], ambience: 'room', cgId: ['s02_atelier_warm'],
+  },
+  // F · 第三次重启：循环走廊，灯闪一下，时间第一次老老实实地往前走。
+  F: {
+    bg: endF, bgPos: '50% 50%', grade: 'ef', fx: 'flicker', hudTone: 'cold',
+    hud: ['23:59 之后 · 第三次重启：已拒绝', '归档助手会话：完整保存，未裁切'], grain: .06, vig: .22,
+    veil: 'linear-gradient(180deg, rgba(4,8,12,.24), rgba(3,5,8,.46))',
+    lamp: 'radial-gradient(circle at 50% 44%, rgba(150,200,220,.14), transparent 34%)',
+    cast: [], ambience: 'night', cgId: ['loop_corridor'],
+  },
 };
 
 const STAND: Partial<Record<CharId, string>> = {
   chenmo: standChenmo, lihang: standLihang, wang: standWang, xulan: standXulan,
 };
 
-const MUTTER: Record<'A' | 'B' | 'C' | 'D', string> = {
+const MUTTER: Record<'A' | 'B' | 'C' | 'D' | 'E' | 'F', string> = {
   A: T().endingsExtra.A ?? '', B: T().endingsExtra.B ?? '',
   C: T().endingsExtra.C ?? '', D: T().endingsExtra.D ?? '',
+  E: T().endingsExtra.E ?? '', F: T().endingsExtra.F ?? '',
 };
 
 function specFor(scene: SceneDef): StageSpec {
@@ -412,7 +434,7 @@ function openCgGallery(): void {
             el('span', { class: 'cg-lock' }, '未解锁')),
       el('figcaption', { class: 'cg-name' }, el('span', {}, item.name), el('span', {}, item.tag))));
   }
-  const box: HTMLElement = el('div', { class: 'modal-box wide' },
+  const box: HTMLElement = el('div', { class: 'modal-box wide paper-box' },
     el('h3', {}, 'CG 回廊'),
     el('p', { class: 'settings-note' }, `已解锁 ${[...set].filter((id) => CG_ITEMS.some((x) => x.id === id)).length}/${CG_ITEMS.length}。随场次推进自动解锁，本机保存。`),
     grid,
@@ -528,7 +550,7 @@ function confirmNewGame(ctx: Ctx): void {
 function modal(title: string, body: string, buttons: [string, () => void][]): HTMLElement {
   const host = el('div', { class: 'modal' });
   const close = (): void => host.remove();
-  const box = el('div', { class: 'modal-box' }, el('h3', {}, title), el('p', {}, body));
+  const box = el('div', { class: 'modal-box paper-box' }, el('h3', {}, title), el('p', {}, body));
   for (const [label, fn] of buttons) {
     box.append(el('button', { class: `btn ${label === '取消' ? 'ghost' : 'primary'}`, onclick: () => { close(); fn(); } }, label));
   }
@@ -540,35 +562,157 @@ function modal(title: string, body: string, buttons: [string, () => void][]): HT
 // ---------------- 标题 ----------------
 
 function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
-  void s;
-  return el('div', { class: 'screen title-screen', style: '--grain-o:.06;--vig:.32' },
-    el('div', { class: 'title-keyart', style: `background-image:url(${bgTitle})` }),
-    el('div', { class: 'title-veil' }),
-    el('div', { class: 'grain' }),
-    el('div', { class: 'vignette' }),
-    el('div', { class: 'title-overlay' }, '23:59'),
-    el('div', { class: 'title-inner' },
-      el('div', { class: 'title-mark' }, '星海样衣 · 23:59'),
-      el('h1', { class: 'game-title' },
-        el('span', { class: 'title-cn' }, '重启'),
-        el('span', { class: 'title-reset' }, 'RESET')),
-      el('div', { class: 'subtitle' }, '星海样衣 · 互动剧'),
-      el('div', { class: 'tags' }, '三轮 · 两次重启 · 四结局 · 拟人动物职场悬疑'),
-      el('div', { class: 'title-actions' },
-        el('button', { class: 'btn primary big', onclick: () => { ctx.act({ type: 'START_GAME' }); ctx.rerender(); } }, '开始新游戏'),
-        el('button', { class: 'btn ghost big', onclick: () => showGallery() }, '角色档案'),
-        el('button', { class: 'btn ghost big', onclick: openCgGallery }, 'CG 回廊'),
-        el('button', { class: 'btn ghost big', onclick: openSettings }, '设置'),
-        el('button', { class: 'btn ghost big', onclick: () => showProductionInfo() }, '制作信息'))),
-    el('div', { class: 'title-foot' },
-      el('span', {}, 'RESET · 互动剧 / V2.0'),
-      el('span', {}, '点击「开始新游戏」进入 23:59')));
+  const facts: [string, string][] = [
+    ['案件编号', 'XH-0312'],
+    ['案发时刻', '23:59'],
+    ['轮次 / 重启', '3 / 2'],
+    ['结局', '6（含 2 隐藏）'],
+    ['主路径', '58 条'],
+  ];
+  return el('div', { class: 'dossier-screen' },
+    el('div', { class: 'dossier-spread' },
+      // 左页：案卷封面 + 目录
+      el('div', { class: 'sheet dossier-left' },
+        el('div', { class: 'binding' }),
+        el('div', { class: 'sheet-head' },
+          el('div', { class: 'case-no' }, 'CASE XH-0312 · 星海样衣'),
+          el('h1', { class: 'game-title' }, '重启 RESET'),
+          el('div', { class: 'subtitle' }, '互动剧 · 裁员前夜的署名问题')),
+        el('nav', { class: 'dossier-menu' },
+          el('button', {
+            class: 'menu-main',
+            onclick: () => { ctx.act({ type: 'START_GAME' }); ctx.rerender(); },
+          }, '继续游戏 / 开始新游戏'),
+          el('button', { class: 'menu-item', onclick: () => showGallery() }, '角色档案', el('small', {}, '7 人')),
+          el('button', {
+            class: 'menu-item',
+            onclick: () => openTreePanel(s),
+          }, '剧情树', el('small', {}, `${progress().seen.length} 节点`)),
+          el('button', {
+            class: 'menu-item',
+            onclick: () => openArchive(s),
+          }, '结局与 CG', el('small', {}, `${progress().endings.length}/${ENDING_KEYS.length}`))),
+        el('div', { style: 'padding:0 22px 22px;display:flex;align-items:center;gap:12px' },
+          el('span', { class: 'seal' }, '机密 · 待签批'),
+          el('span', { style: 'font-size:11px;letter-spacing:.16em;color:#7d6142' }, '仅限内部传阅'))),
+      // 右页：主视觉 + 案卷信息
+      el('div', { class: 'sheet dossier-right' },
+        (() => {
+          // 首页主视觉：优先用上传的首页视频，其次用图片。
+          // 这里直接取 mediaUrl，避免“先渲染旧图、再被替换”的闪烁。
+          const videoKey = 'ui/title_video';
+          const imgKey = 'cg/title_keyart';
+          const host = el('div', { class: 'dossier-art' });
+          if (isVideo(videoKey)) {
+            host.append(mediaNode(videoKey, 'dossier-art-media'));
+          } else {
+            host.style.backgroundImage = `url(${mediaUrl(imgKey)})`;
+          }
+          return host;
+        })(),
+        el('dl', { class: 'case-facts' },
+          ...facts.map(([k, v]) => el('div', { class: 'row' }, el('b', {}, k), el('span', {}, v))),
+          el('div', { class: 'row' },
+            el('b', {}, '当前进度'),
+            el('span', {}, s.phase === 'TITLE' ? '未开局' : `${s.phase} · 证据 ${Object.keys(s.evidence ?? {}).length}`))),
+        el('div', { style: 'margin:auto 18px 16px;text-align:right' },
+          el('span', { style: 'font-size:11px;letter-spacing:.14em;color:#7d6142' }, 'RESET · 互动剧 V2.0')))));
+}
+
+/** 结局配图槽位（与 hub 的 ENDING_IMG 保持一致，这里独立一份避免静态引入 hub）。 */
+const ENDING_IMAGE: Record<string, string> = {
+  A: 'cg/end_a_morning', B: 'cg/end_b_gate', C: 'cg/end_c_review', D: 'cg/end_d_receipt', E: 'ending/E', F: 'ending/F',
+};
+
+/** 首页 → 剧情树（复用 hub 里成熟的节点图，含连线、锁定态、当前进度高亮）。 */
+function openTreePanel(s: GameState): void {
+  void import('./hub')
+    .then((m) => m.openTree({
+      state: () => s,
+      newGame: () => undefined,
+      resume: () => document.querySelectorAll('.hub-page').forEach((n) => n.remove()),
+      loadCheckpoint: () => undefined,
+      openSettings: () => openSettings(),
+      openCg: () => openCgGallery(),
+      openStudio: () => showProductionInfo(),
+    }))
+    .catch((e) => toast('剧情树打开失败：' + String(e).slice(0, 80)));
+}
+
+/** 首页 → 结局与 CG（合并面板：一个窗口两个页签）。 */
+function openArchive(s: GameState): void {
+  const host = document.getElementById('modal-host');
+  if (!host) return;
+  host.querySelectorAll('.modal.archive-modal').forEach((n) => n.remove());
+
+  const p = progress();
+  const unlockedCg = loadUnlocked();
+  const cgTotal = CG_ITEMS.length;
+  const cgCount = [...unlockedCg].filter((id) => CG_ITEMS.some((x) => x.id === id)).length;
+
+  const tabEnd = el('button', { class: 'archive-tab on' }, `结局图鉴 ${p.endings.length}/${ENDING_KEYS.length}`);
+  const tabCg = el('button', { class: 'archive-tab' }, `CG 回廊 ${cgCount}/${cgTotal}`);
+  const body = el('div', { class: 'archive-body' });
+
+  const endingsView = (): HTMLElement => {
+    const grid = el('div', { class: 'ed-grid' });
+    for (const k of ENDING_KEYS) {
+      const got = p.endings.includes(k);
+      const hidden = k === 'E' || k === 'F';
+      const def = ENDINGS[k];
+      const reqs = k === 'E' ? checkE(s).reqs : k === 'F' ? checkF(s).reqs : null;
+      grid.append(el('div', { class: `ed-card dossier-card ${got ? 'got' : 'locked'} ${hidden ? 'hidden' : ''}` },
+        el('div', { class: 'ed-media' },
+          got ? mediaNode(ENDING_IMAGE[k], 'ed-img', def.title)
+            : el('div', { class: 'ed-blank' }, hidden ? '隐藏结局' : '未达成')),
+        el('div', { class: 'ed-body' },
+          el('div', { class: 'ed-key' }, `结局 ${k}${hidden ? ' · 隐藏' : ''}`),
+          el('h4', {}, got || !hidden ? def.title.replace(/^E_\w · /, '') : '？？？'),
+          el('p', {}, got ? def.card : T().endingHints?.[k] ?? ''),
+          reqs && !got && s.phase !== 'TITLE'
+            ? el('ul', { class: 'ed-reqs' }, ...reqs.map((r) => el('li', { class: r.met ? 'met' : '' }, r.text)))
+            : null)));
+    }
+    return grid;
+  };
+
+  const cgView = (): HTMLElement => {
+    const grid = el('div', { class: 'cg-grid' });
+    for (const item of CG_ITEMS) {
+      const unlocked = unlockedCg.has(item.id);
+      grid.append(el('figure', { class: `cg-card${unlocked ? '' : ' locked'}` },
+        unlocked
+          ? el('img', { src: item.src, alt: item.name })
+          : el('div', { class: 'cg-blank' }, el('span', { class: 'cg-lock' }, '未解锁')),
+        el('figcaption', { class: 'cg-name' }, el('span', {}, item.name), el('span', {}, item.tag))));
+    }
+    return grid;
+  };
+
+  const paint = (which: 'end' | 'cg'): void => {
+    tabEnd.classList.toggle('on', which === 'end');
+    tabCg.classList.toggle('on', which === 'cg');
+    body.replaceChildren(which === 'end' ? endingsView() : cgView());
+  };
+  tabEnd.onclick = () => paint('end');
+  tabCg.onclick = () => paint('cg');
+  paint('end');
+
+  const box: HTMLElement = el('div', { class: 'modal-box wide paper-box' },
+    el('h3', {}, '档案 · 结局与 CG'),
+    el('p', { class: 'settings-note' }, '结局随通关解锁；CG 随场次推进解锁。记录都在本机。'),
+    el('div', { class: 'archive-tabs' }, tabEnd, tabCg),
+    body,
+    el('button', { class: 'btn ghost', onclick: () => wrap.remove() }, '关闭'));
+  const wrap: HTMLElement = el('div', { class: 'modal archive-modal' }, box);
+  wrap.addEventListener('click', (e: Event) => { if (e.target === wrap) wrap.remove(); });
+  host.append(wrap);
 }
 
 function showProductionInfo(): void {
   const host = document.getElementById('modal-host');
   if (!host) return;
-  const box: HTMLElement = el('div', { class: 'modal-box wide' },
+  const box: HTMLElement = el('div', { class: 'modal-box wide paper-box' },
     el('h3', {}, '制作信息'),
     el('p', {}, 'AI 协商未接入真实模型：当前为本地规则降级，界面会明确标注，不影响通关。'),
     el('p', {}, '共用视频 V01–V04 以静帧与程序化镜头演出占位；事实文字全部由 HTML 上屏，不烘进图片。'),
@@ -589,7 +733,7 @@ function showGallery(): void {
       el('figcaption', {}, el('b', { style: `color:${c.color}` }, `${c.name} · ${c.species}`), el('span', {}, c.role))));
   }
   const host: HTMLElement = el('div', { class: 'modal gallery-modal' });
-  const box = el('div', { class: 'modal-box wide' },
+  const box = el('div', { class: 'modal-box wide paper-box' },
     el('h3', {}, '角色档案 · 三视图'),
     el('p', { class: 'settings-note' }, '头像与档案图只用于档案/回顾；正片使用 55–70vh 透明立绘。'),
     grid,
@@ -608,15 +752,29 @@ interface SceneExit { label: string; act: () => void }
 function sceneExits(s: GameState, ctx: Ctx): SceneExit | null {
   const A = (label: string, action: PureAction): SceneExit =>
     ({ label, act: () => { if (ctx.act(action)) ctx.rerender(); } });
+  // 该场退出前先玩小游戏：玩完记分再推进。跳过也记 0 分，不阻塞主线。
+  const withMini = (label: string, action: PureAction): SceneExit => {
+    const game = MINI_AT_PHASE[s.phase];
+    if (!game) return A(label, action);
+    return {
+      label,
+      act: () => {
+        void runMini(game).then((r) => {
+          ctx.act({ type: 'RECORD_MINIGAME', game, score: r.score });
+          if (ctx.act(action)) ctx.rerender();
+        });
+      },
+    };
+  };
   switch (s.phase) {
-    case 'S01': return A('【查看事情经过】', { type: 'ADVANCE_PHASE', to: 'S02' });
+    case 'S01': return withMini('【查看事情经过】', { type: 'ADVANCE_PHASE', to: 'S02' });
     case 'S02': return A('【处理署名问题】', { type: 'ADVANCE_PHASE', to: 'D01' });
     case 'S03': return A('【前往资料台】', { type: 'ADVANCE_PHASE', to: 'S04' });
-    case 'S04': return A('【第一轮出口】', { type: 'ADVANCE_PHASE', to: 'G01' });
-    case 'S05': return A('【继续】', { type: 'ADVANCE_PHASE', to: 'S06' });
+    case 'S04': return withMini('【第一轮出口】', { type: 'ADVANCE_PHASE', to: 'G01' });
+    case 'S05': return withMini('【继续】', { type: 'ADVANCE_PHASE', to: 'S06' });
     case 'S06': return A('【执行已确认交易】', { type: 'EXECUTE_S06' });
-    case 'S08': return A('【质问归档助手】', { type: 'ADVANCE_PHASE', to: 'S09' });
-    case 'S09': return A('【面对第二次选择】', { type: 'ADVANCE_PHASE', to: 'G02' });
+    case 'S08': return withMini('【质问归档助手】', { type: 'ADVANCE_PHASE', to: 'S09' });
+    case 'S09': return withMini('【面对第二次选择】', { type: 'ADVANCE_PHASE', to: 'G02' });
     case 'S10': return A('【进入复盘会议室】', { type: 'ADVANCE_PHASE', to: 'S11' });
     default: return null;
   }
@@ -787,11 +945,26 @@ class ScenePlayer {
     }
     if (b.k === 'video') {
       audio.play('whoosh');
-      this.log.append(el('div', { class: 'video-slot' },
+      // 上传了对应视频就真播；没有就退回占位说明，保证不崩。
+      const slotKey = `video/${b.id}`;
+      const hasVideo = isVideo(slotKey);
+      const card = el('div', { class: `video-slot${hasVideo ? ' has-video' : ''}` });
+      if (hasVideo) {
+        const v = mediaNode(slotKey, 'video-player') as HTMLVideoElement;
+        v.autoplay = true;
+        v.muted = true;
+        v.loop = true;
+        v.playsInline = true;
+        card.append(v);
+      }
+      card.append(
         el('b', {}, `${b.id} · 现场回放`),
-        el('span', { class: 'video-note', title: b.note }, '自动播放'),
-        el('span', { class: 'video-frame' }, 'REPLAY · 24 FPS · 2.39:1')));
-      if (this.spec.cutin && this.spec.cutinOnVideo) this.showCutin();
+        el('span', { class: 'video-note', title: b.note }, hasVideo ? '播放中' : '自动播放'),
+        el('span', { class: 'video-frame' }, hasVideo ? '上传视频 · 静音循环' : 'REPLAY · 24 FPS · 2.39:1'));
+      this.log.append(card);
+      // 视频本身就是画面主体：有视频时不再叠静态特写（会盖住视频、且看着像旧素材）。
+      // 只有退回占位说明时，才用特写补一个视觉落点。
+      if (!hasVideo && this.spec.cutin && this.spec.cutinOnVideo) this.showCutin();
       this.scrollLog();
       return;
     }
@@ -1046,27 +1219,57 @@ function d01Screen(s: GameState, ctx: Ctx): HTMLElement {
 }
 
 function gateScreen(s: GameState, ctx: Ctx, round: 1 | 2): HTMLElement {
-  const acts: HTMLElement[] = [];
-  const A = (label: string, action: PureAction, cls = 'btn'): void => {
-    acts.push(el('button', { class: cls, onclick: () => { if (ctx.act(action)) ctx.rerender(); } }, label));
-  };
+  const key = round === 1 ? 'G01' : 'G02';
   const aAvailable = s.offer === 'AVAILABLE';
-  A('【签字换转正】E_A', { type: 'CHOOSE_ENDING', ending: 'A' }, `btn ${aAvailable ? '' : 'disabled'}`);
-  acts.push(el('span', { class: 'hint' }, aAvailable ? '接受归责换取转正（0 次重启）' : `不可用：转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`));
-  A('【刷卡离开】E_B', { type: 'CHOOSE_ENDING', ending: 'B' });
-  acts.push(el('span', { class: 'hint' }, '放弃本次职业机会离场'));
-  A(round === 1 ? '【查看重启方案】R01' : '【查看重开方案】R02', { type: 'OPEN_RESET', which: round }, 'btn hot');
-  acts.push(el('span', { class: 'hint' }, round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价'));
+  const hs = C().hotspots ?? {};
+
+  // 圆形文字热点：位置来自 gameConfig.hotspots，和背景图上的视觉焦点对齐。
+  const spot = (xy: { x: number; y: number } | undefined, label: string, action: PureAction, disabled: boolean, hint: string): HTMLElement | null => {
+    if (!xy) return null;
+    const btn = el('button', {
+      class: `hotspot${disabled ? ' disabled' : ''}`,
+      style: `left:${xy.x}%;top:${xy.y}%`,
+      title: hint,
+      onclick: () => { if (!disabled && ctx.act(action)) ctx.rerender(); },
+    },
+    el('span', { class: 'ring' }),
+    el('span', { class: 'cap' }, label, el('small', {}, hint)));
+    if (disabled) (btn as HTMLButtonElement).disabled = true;
+    return btn;
+  };
+
+  const spots = [
+    spot(hs['G.A'], '签字换转正', { type: 'CHOOSE_ENDING', ending: 'A' }, !aAvailable,
+      aAvailable ? '接受归责换取转正（0 次重启）' : `不可用：转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`),
+    spot(hs['G.B'], '刷卡离开', { type: 'CHOOSE_ENDING', ending: 'B' }, false, '放弃本次职业机会离场'),
+    spot(hs['G.R'], round === 1 ? '查看重启方案' : '查看重开方案', { type: 'OPEN_RESET', which: round }, false,
+      round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价'),
+  ].filter(Boolean) as HTMLElement[];
+
+  const overlay = spots.length ? el('div', { class: 'hotspot-layer' }, ...spots) : null;
+
+  // 没有配置热点时退回原来的按钮列表，保证任何配置下都能通关。
+  const fallback: HTMLElement[] = [];
+  if (!overlay) {
+    const A = (label: string, action: PureAction, cls = 'btn'): void => {
+      fallback.push(el('button', { class: cls, onclick: () => { if (ctx.act(action)) ctx.rerender(); } }, label));
+    };
+    A('【签字换转正】E_A', { type: 'CHOOSE_ENDING', ending: 'A' }, `btn ${aAvailable ? '' : 'disabled'}`);
+    fallback.push(el('span', { class: 'hint' }, aAvailable ? '接受归责换取转正（0 次重启）' : `不可用：转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`));
+    A('【刷卡离开】E_B', { type: 'CHOOSE_ENDING', ending: 'B' });
+    fallback.push(el('span', { class: 'hint' }, '放弃本次职业机会离场'));
+    A(round === 1 ? '【查看重启方案】R01' : '【查看重开方案】R02', { type: 'OPEN_RESET', which: round }, 'btn hot');
+    fallback.push(el('span', { class: 'hint' }, round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价'));
+  }
 
   const head = round === 2
     ? G02_MANAGER_OFFER.filter((b) => b.k === 'line' || b.k === 'nar')
         .map((b) => (b.k === 'line' ? dialogueLine(b.who, b.text) : narration(b.text)))
     : [];
-  const key = round === 1 ? 'G01' : 'G02';
-  return stageShell(sceneFor(round === 1 ? 'S04' : 'S09', s), el('div', { class: 'screen choice-screen' },
+  return stageShell(sceneFor(round === 1 ? 'S04' : 'S09', s), el('div', { class: `screen choice-screen${overlay ? ' has-hotspots' : ''}` },
     el('h2', { class: 'screen-title' }, `G0${round} · ${round === 1 ? '第一轮出口' : '第二次选择 · 23:59'}`),
     ...head,
-    el('div', { class: 'gate-grid' }, ...acts)), key);
+    el('div', { class: 'gate-grid' }, ...fallback)), key, overlay ?? undefined);
 }
 
 function s07Screen(s: GameState, ctx: Ctx): HTMLElement {
@@ -1099,22 +1302,32 @@ function d03Screen(s: GameState, ctx: Ctx): HTMLElement {
     el('button', { class: `btn big ${ok ? '' : 'disabled'}`, onclick: () => { if (ok && ctx.act(action)) ctx.rerender(); } }, label),
     el('span', { class: 'hint' }, ok ? hint : `不可选 · ${hint}`),
   ];
+  // 隐藏结局：可用性与引擎用同一套判断，未达成时把差的条件直接摊开。
+  const hiddenBtn = (key: 'E' | 'F', label: string, okHint: string): HTMLElement[] => {
+    const chk = key === 'E' ? checkE(s) : checkF(s);
+    const missing = chk.reqs.filter((r) => !r.met).map((r) => r.text);
+    return btn(label, { type: 'CHOOSE_ENDING', ending: key }, chk.ok, chk.ok ? okHint : `还差：${missing.join('；')}`);
+  };
   return stageShell(sceneFor('S11', s), el('div', { class: 'screen choice-screen' },
     el('h2', { class: 'screen-title' }, 'D03 · 最终决定'),
+    el('p', { class: 'hint' }, '结局 E / F 为隐藏结局，需满足条件后才会解锁'),
     el('div', { class: 'gate-grid' },
       ...btn('E_A【签字接受归责，换转正】', { type: 'CHOOSE_ENDING', ending: 'A' }, aOk, aOk ? '签署即接受本次归责' : '转正交换承诺已失效（R2_SELF 撤回，不可恢复）'),
       ...btn('E_B【离开，暂不提交个人异议】', { type: 'CHOOSE_ENDING', ending: 'B' }, true, '已保存材料、重开申请、异常日志均不撤回'),
       ...btn('E_C【发送现有记录与核查申请】', { type: 'CHOOSE_ENDING', ending: 'C' }, true, '项目核查提交；个人责任单尚待确认'),
-      ...btn('E_D【签自己的完整陈述，取纸质回执】', { type: 'CHOOSE_ENDING', ending: 'D' }, true, '登记个人异议；暂停自动归责'))), 'D03');
+      ...btn('E_D【签自己的完整陈述，取纸质回执】', { type: 'CHOOSE_ENDING', ending: 'D' }, true, '登记个人异议；暂停自动归责'),
+      ...hiddenBtn('E', 'E_E【联名重启 · 两个人一起署名】', '联名提交项目核查与个人异议；转正承诺随之撤回'),
+      ...hiddenBtn('F', 'E_F【拒绝第三次重启 · 原样存档】', '不再重来；归档助手会话完整保留'))), 'D03');
 }
 
-function stageShell(scene: SceneDef, content: HTMLElement, key?: string): HTMLElement {
+function stageShell(scene: SceneDef, content: HTMLElement, key?: string, overlay?: HTMLElement): HTMLElement {
   const spec = STAGE[key ?? scene.id] ?? specFor(scene);
   const parts = stageBase(spec);
   const host = el('div', {
     class: `stage stage-screen grade-${spec.grade} fx-${spec.fx}`,
     style: stageStyle(spec),
   }, ...parts.nodes);
+  if (overlay) host.append(overlay);
   host.append(content);
   unlockCg(spec.cgId);
   fadeOutCg(parts.cg, 2600);
@@ -1171,13 +1384,17 @@ function negotiatorScreen(s: GameState, ctx: Ctx): HTMLElement {
         ? el('button', {
             class: 'btn primary',
             onclick: () => {
-              const nonce = `n-${Date.now()}`;
               const to = isR1 ? '18:42' : '23:35';
-              audio.play('stamp');
-              if (ctx.act({ type: 'CONFIRM_DEAL', deal_id: d.id, nonce })) {
-                // 先提交（原子），再播过场；跳过走同一转移，不重复扣代价
-                ctx.playReset(to, () => ctx.rerender());
-              }
+              // 先拨回时钟（可跳过），再原子提交，最后播过场。
+              void runClock(to).then((r) => {
+                ctx.act({ type: 'RECORD_MINIGAME', game: 'clock', score: r.score });
+                const nonce = `n-${Date.now()}`;
+                audio.play('stamp');
+                if (ctx.act({ type: 'CONFIRM_DEAL', deal_id: d.id, nonce })) {
+                  // 先提交（原子），再播过场；跳过走同一转移，不重复扣代价
+                  ctx.playReset(to, () => ctx.rerender());
+                }
+              });
             },
           }, '【确认交易】')
         : el('span', { class: 'hint' }, `不可用 · ${d.unavailable_reason ?? '条件不满足'}`));

@@ -2,6 +2,8 @@
 // 演出层启动：注入舞台样式、应用本机设置、首次手势初始化音频。
 
 import './ui/style.css';
+import './ui/style-dossier.css';
+import './ui/style-minigames.css';
 import { createGame } from './engine/reducer';
 import { loadSave, run } from './engine/session';
 import type { Action, GameState } from './engine/types';
@@ -10,6 +12,8 @@ import {
   applyUiSettings, clearHistory, installStageStyles, resetTransition, toast,
 } from './ui/components';
 import { installEditor } from './ui/editor';
+import { installAssets } from './ui/assets';
+import { initMedia } from './config/media';
 import { audio } from './ui/audio';
 
 installStageStyles();
@@ -58,7 +62,10 @@ function render(): void {
   if (scrollY > 0) window.scrollTo(0, 0);
 }
 
-render();
+// 先读取本机素材替换（IndexedDB），再渲染首屏，避免第一帧闪回默认图。
+void initMedia()
+  .catch(() => undefined)
+  .finally(() => render());
 
 // 首次手势后初始化 WebAudio；模块自身也会监听，这里主动调用一次保证确定性。
 document.addEventListener('pointerdown', () => audio.init(), { capture: true, once: true });
@@ -78,3 +85,6 @@ document.addEventListener('keydown', (e) => {
 
 // 可视化编辑：看到哪里改到哪里（覆盖层存 localStorage，可导出 JSON / CSS）。
 installEditor();
+
+// 素材库：图片/视频直接替换，存本机 IndexedDB，下次打开仍在。
+installAssets();

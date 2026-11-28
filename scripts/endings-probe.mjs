@@ -3,6 +3,8 @@
 import puppeteer from 'puppeteer-core';
 
 const BASE = process.argv[2] ?? 'http://127.0.0.1:8791/';
+// 结局探针专测结局逻辑；小游戏用 ?nomini 自动跳过（见 minigames/frame.ts）。
+const URL = BASE.includes('?') ? BASE + '&nomini' : BASE + '?nomini';
 const EDGE = 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,7 +67,7 @@ async function runRoute(name, r) {
   };
   try {
     await page.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch {} });
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await page.goto(URL, { waitUntil: 'domcontentloaded' });
     await sleep(800);
     await waitClick('button', '开始新游戏');
     await waitClick('button', '【查看事情经过】');
@@ -74,9 +76,9 @@ async function runRoute(name, r) {
     await waitClick('button', '【前往资料台】');
     await waitClick('button', '【第一轮出口】');
     if (r.g01) {
-      await waitClick('button', r.g01 === 'E_A' ? '【签字换转正】' : '【刷卡离开】');
+      await waitClick('button', r.g01 === 'E_A' ? '签字换转正' : '刷卡离开');
     } else {
-      await waitClick('button', '【查看重启方案】');
+      await waitClick('button', '查看重启方案');
       await deal(r.r1);
       await waitClick('button', '【继续】');
       await waitClick('button', '【执行已确认交易】');
@@ -84,9 +86,9 @@ async function runRoute(name, r) {
       await waitClick('button', '【质问归档助手】');
       await waitClick('button', '【面对第二次选择】');
       if (r.g02) {
-        await waitClick('button', r.g02 === 'E_A' ? '【签字换转正】' : '【刷卡离开】');
+        await waitClick('button', r.g02 === 'E_A' ? '签字换转正' : '刷卡离开');
       } else {
-        await waitClick('button', '【查看重开方案】');
+        await waitClick('button', '查看重开方案');
         await deal(r.r2);
         await waitClick('button', '【进入复盘会议室】');
         await waitClick('button', '【提交核对】');

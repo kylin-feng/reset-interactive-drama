@@ -5,7 +5,11 @@
 // - 可导出 JSON 覆盖层与 CSS 补丁，交给工程直接落进源码。
 
 import { toast } from './components';
+import { confirmPaper } from './assets';
+import { pickProjectDir, restoreProjectDir, writeTextJson,
+} from '../config/fs';
 import { dumpText, replaceText, resetText } from '../script/text';
+import { SLOTS, mediaUrl, setOverride, type Slot } from '../config/media';
 
 const KEY = 'reset.editor.v3';
 
@@ -267,14 +271,75 @@ function buildDock(): HTMLElement {
   packBtn.onclick = () => openTextPack();
   packRow.append(packBtn);
 
-  body.append(textLabel, grid, tokenBox, packRow, actions);
+  // 选中图片/背景图时，就地替换这个槽位
+  const mediaBox = document.createElement('div');
+  mediaBox.className = 'ed-media';
+  mediaBox.style.display = 'none';
+  const mediaTitle = document.createElement('div');
+  mediaTitle.className = 'ed-media-title';
+  const mediaRow = document.createElement('div');
+  mediaRow.className = 'ed-actions';
+  const mediaPick = document.createElement('button');
+  mediaPick.className = 'ed-btn primary';
+  mediaPick.textContent = '替换此图';
+  const mediaInput = document.createElement('input');
+  mediaInput.type = 'file';
+  mediaInput.accept = 'image/*,video/*';
+  mediaInput.style.display = 'none';
+  mediaRow.append(mediaPick, mediaInput);
+  mediaBox.append(mediaTitle, mediaRow);
+
+  body.append(textLabel, mediaBox, grid, tokenBox, packRow, actions);
   host.append(head, target, body);
+
+  /** 从元素反查素材槽位：img 的 src 或背景图 URL 与槽位当前 URL 对上。 */
+  function slotOf(el: HTMLElement): Slot | null {
+    const urls: string[] = [];
+    if (el instanceof HTMLImageElement) {
+      if (el.currentSrc) urls.push(el.currentSrc);
+      if (el.src) urls.push(el.src);
+    }
+    const bg = getComputedStyle(el).backgroundImage || '';
+    const m = /url\("?([^")]+)"?\)/.exec(bg);
+    if (m) urls.push(m[1]);
+    if (!urls.length) return null;
+    const norm = (u: string): string => u.split('?')[0].split('#')[0];
+    for (const s of SLOTS) {
+      const cur = mediaUrl(s.key);
+      if (!cur) continue;
+      if (urls.some((u) => norm(u) === norm(cur))) return s;
+    }
+    return null;
+  }
+
+  let activeSlot: Slot | null = null;
+  mediaPick.onclick = () => mediaInput.click();
+  mediaInput.onchange = async () => {
+    const f = mediaInput.files?.[0];
+    if (!f || !activeSlot) return;
+    try {
+      await setOverride(activeSlot.key, f);
+      toast(`已替换（本机）：${activeSlot.label}`);
+      mediaInput.value = '';
+    } catch (e) {
+      toast('替换失败：' + (e instanceof Error ? e.message : String(e)));
+    }
+  };
 
   let syncing = false;
 
   const syncFromElement = (el: HTMLElement): void => {
     syncing = true;
     target.textContent = describe(el);
+    // 图片 / 背景图：显示可替换的槽位
+    activeSlot = slotOf(el);
+    if (activeSlot) {
+      mediaBox.style.display = '';
+      mediaTitle.textContent = `图片槽位：${activeSlot.label}（${activeSlot.key}）`;
+    } else {
+      mediaBox.style.display = 'none';
+      mediaTitle.textContent = '';
+    }
     const selector = pathOf(el);
     const entry = store.entries[selector];
     textArea.value = entry?.text ?? el.innerText;
@@ -414,9 +479,9 @@ function openExport(): void {
   const payload = JSON.stringify({ tokens: store.tokens, entries: store.entries }, null, 2);
 
   const host = document.createElement('div');
-  host.className = 'modal';
+  host.className = 'modal paper-modal';
   const box = document.createElement('div');
-  box.className = 'modal-box wide';
+  box.className = 'modal-box wide paper-box';
   const h = document.createElement('h3');
   h.textContent = '导出修改';
   const p = document.createElement('p');
@@ -460,9 +525,9 @@ function openExport(): void {
 
 function openTextPack(): void {
   const host = document.createElement('div');
-  host.className = 'modal';
+  host.className = 'modal paper-modal';
   const box = document.createElement('div');
-  box.className = 'modal-box wide';
+  box.className = 'modal-box wide paper-box';
   const h = document.createElement('h3');
   h.textContent = '全部文字 · text.json';
   const p = document.createElement('p');
@@ -520,6 +585,43 @@ function openTextPack(): void {
     URL.revokeObjectURL(a.href);
   };
 
+  // 直接写回 src/data/text.json（需用户授权项目目录）
+  const writeBtn = document.createElement('button');
+  writeBtn.className = 'ed-export';
+  writeBtn.textContent = '写入项目 text.json';
+  writeBtn.onclick = async () => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(ta.value);
+    } catch (error) {
+      toast('JSON 格式错误：' + String(error).slice(0, 90));
+      return;
+    }
+    let dir = await restoreProjectDir();
+    if (!dir) {
+      try {
+        dir = await pickProjectDir();
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        if (!/abort/i.test(msg)) toast(msg);
+        return;
+      }
+    }
+    const ok = await confirmPaper('写入 src/data/text.json', [
+      '目标文件：src/data/text.json',
+      '原有内容会被整体覆盖，且不可撤销。',
+      '写入后需要重新构建（npm run build）才会进入单文件成品。',
+      '游戏内已生效的改动来自浏览器缓存，与本文件无关。',
+    ], '写入');
+    if (!ok) return;
+    try {
+      await writeTextJson(dir, parsed);
+      toast('已写入 src/data/text.json');
+    } catch (error) {
+      toast('写入失败：' + (error instanceof Error ? error.message : String(error)));
+    }
+  };
+
   const resetBtn = document.createElement('button');
   resetBtn.className = 'ed-btn';
   resetBtn.textContent = '恢复默认';
@@ -534,7 +636,7 @@ function openTextPack(): void {
   close.textContent = '关闭';
   close.onclick = () => host.remove();
 
-  row.append(apply, importBtn, exportBtn, resetBtn, close);
+  row.append(apply, importBtn, exportBtn, writeBtn, resetBtn, close);
   box.append(h, p, ta, row, file);
   host.append(box);
   host.addEventListener('click', (e) => { if (e.target === host) host.remove(); });

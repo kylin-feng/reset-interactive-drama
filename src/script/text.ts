@@ -71,6 +71,10 @@ export interface TextPack {
   endings: Record<string, EndingText>;
   endingsExtra: Record<string, string>;
   endingHints?: Record<string, string>;
+  hub?: {
+    chapters: { id: string; no: string; title: string; desc: string; img: string; from: string; nodes: string[] }[];
+    tree: Record<string, string>;
+  };
   minigameText?: Record<string, { intro: string; win: string; lose: string }>;
   ledger: {
     rows: Record<string, string>;

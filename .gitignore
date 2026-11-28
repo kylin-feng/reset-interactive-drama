@@ -2,3 +2,5 @@ node_modules/
 dist/
 dist-multi/
 e2e/
+tmp-shots/
+scripts/_*.log

@@ -1,6 +1,6 @@
 # 重启 RESET · 星海样衣（网页原型）
 
-基于《重启 RESET》V2.0 制作交付包实现的可运行互动剧网页原型：三轮 / 两次重启 / 四结局 / 58 条主路径。
+基于《重启 RESET》V2.0 制作交付包实现的可运行互动剧网页原型：三轮 / 两次重启 / 四结局 + 两个隐藏结局 / 58 条主路径。
 **源码模块化开发，构建期用 [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile) 聚合为单个 HTML 交付**——单文件是构建产物，不是源码形态。
 
 ## 快速开始
@@ -30,7 +30,7 @@ src/
 │   └── ai.ts        #   AI 协商适配层（远端 + 本地降级）
 ├── script/          # 剧本数据（对齐 01/02）
 │   ├── scenes.ts    #   场次节拍、六种关系组合条件对白
-│   ├── endings.ts   #   四结局演出与账本
+│   ├── endings.ts   #   四结局 + 隐藏结局 E/F 的演出与账本
 │   └── characters.ts#   角色元数据（立绘/配色）
 ├── ui/              # 演出层（读状态，不经手变更）
 │   ├── render.ts    #   阶段路由：场景/协商/证据核对/结局/账本
@@ -43,7 +43,7 @@ scripts/             # 素材处理、E2E、file:// 校验
 
 ## 状态机与测试
 
-- `reducer.ts` 按 03 规范实现全部转移：D01 一次提交、S04 证据入案、G01/G02 出口、R1 通道预约（S06 才结算成本）、R2 原子提交、B 路线陈述只在 S10 入案、四结局前置条件（R2_SELF 后 A 不可进、未重开 C/D 不可进）。
+- `reducer.ts` 按 03 规范实现全部转移：D01 一次提交、S04 证据入案、G01/G02 出口、R1 通道预约（S06 才结算成本）、R2 原子提交、B 路线陈述只在 S10 入案、四结局前置条件（R2_SELF 后 A 不可进、未重开 C/D 不可进）。隐藏结局 E/F 的前置条件集中在 `engine/hidden.ts`，引擎校验与界面解锁共用同一套判断（回归探针见 `scripts/hidden-endings-probe.mjs`）。
 - 每个动作校验 `session_id` + `state_version`；`CONFIRM_DEAL` 对重放幂等（双击/刷新不重复扣代价）；`NEW_GAME` 换新 session 并清档。
 - `npm test`：58 条期望状态逐字段比对（fixtures/route_cases.json 来自制作包）+ 10 项不变量，共 68 用例。
 - E2E（scripts/e2e.mjs，无头 Edge）：完整游玩评审推荐路线 `SOLO → R1_A → R2_AI → E_C`，30 步断言含刷新恢复、协商硬约束过滤、S11 证据四栏、账本 RESET 2/2、新游戏清档；控制台零错误。截图见 `e2e/`。
@@ -82,7 +82,7 @@ scripts/             # 素材处理、E2E、file:// 校验
 
 ## 全部文字都在一个 JSON 里
 
-`src/data/text.json` 是**唯一文案来源**：角色、每一场台词/旁白/系统提示、面板、交易卡、证据说明、代价事件、四结局、账本、章节卡、上屏 HUD。
+`src/data/text.json` 是**唯一文案来源**：角色、每一场台词/旁白/系统提示、面板、交易卡、证据说明、代价事件、四结局与隐藏结局、账本、章节卡、上屏 HUD。
 
 - **改法 A（推荐给策划）**：改 `src/data/text.json` → `npm run build`。
 - **改法 B（运行时就地改）**：游戏里点左下角 `✎ 编辑界面` → `编辑全部文字（JSON）` → 改 → `应用并重载`（存 localStorage，立刻生效）。`导出 text.json` 得到的文件可直接覆盖 `src/data/text.json`。
