@@ -53,6 +53,7 @@ const LABELS: Record<string, string> = {
   'video/V01': 'V01 · 23:59 后台回放', 'video/V02': 'V02 回放', 'video/V03': 'V03 · 出库台回放', 'video/V04': 'V04 回放',
   'ui/title_video': '标题页背景视频（可选）', 'ending/E': '结局 E · 联名重启', 'ending/F': '结局 F · 第三次重启',
   'video/opening': '开场视频（片头）', 'ui/opening_poster': '开场海报（未播放时）',
+  'video-ending/A': '结局 A 视频', 'video-ending/B': '结局 B 视频', 'video-ending/C': '结局 C 视频', 'video-ending/D': '结局 D 视频',
 };
 
 const NAMES: Record<string, string> = {
@@ -73,6 +74,7 @@ const SKIP = /^(tex\/|env\/(grain|leak))/;
 const VIRTUAL: [string, string?][] = [
   ['ending/E', 'cg/s02_atelier_warm'], ['ending/F', 'env/loop_corridor'],
   ['ui/title_video'], ['video/V01'], ['video/V02'], ['video/V03'], ['video/V04'],
+  ['video-ending/A'], ['video-ending/B'], ['video-ending/C'], ['video-ending/D'],
   // 互动剧正片：每场一个视频槽。没上传时用静帧 + 占位条，上传后整场变视频。
   ...['S01', 'S02', 'S03', 'S04', 'S05', 'S06A', 'S06B', 'S06C', 'S08', 'S09', 'S10', 'S11']
     .map((id): [string] => [`video-scene/${id}`] as [string]),

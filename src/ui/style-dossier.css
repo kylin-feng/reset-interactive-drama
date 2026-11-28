@@ -1610,3 +1610,18 @@ body.edit-mode .video-waiting { display: flex; }
   backdrop-filter: blur(10px);
 }
 #app .negotiator .deal-card { flex: none; }
+
+/* 结局视频层：整段铺在结局画面上，文字与片尾叠在上面 */
+.ending-video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: #05070a;
+}
+.ending-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}

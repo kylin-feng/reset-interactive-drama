@@ -13,6 +13,7 @@ import { G02_MANAGER_OFFER, sceneFor, type Beat, type SceneDef } from '../script
 import { ENDING_KEYS, ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '../script/endings';
 import { progress } from './progress';
 import { showIntro } from './intro';
+import voiceMap from '../data/voice.json';
 import {
   clear, dialogueLine, el, getUiSettings, motionReduced, narration, openHistory, openSettings,
   pushHistory, resetTransition, sysLine, toast, typingDelay,
@@ -875,6 +876,31 @@ const VOICE_RATE: Partial<Record<CharId, number>> = {
 
 let speechSeq = 0;
 let speechResolve: (() => void) | null = null;
+let lineAudio: HTMLAudioElement | null = null;
+
+const VOICE_MAP = voiceMap as Record<string, string>;
+
+/** 播放预生成的角色配音；没有录音或已静音时返回 null（调用方退回 TTS）。 */
+function playRecorded(key: string): Promise<boolean> | null {
+  const src = VOICE_MAP[key];
+  if (!src) return null;
+  if (getUiSettings().muted) return null;
+  return new Promise((resolve) => {
+    const a = new Audio(src);
+    lineAudio = a;
+    let settled = false;
+    const end = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      if (lineAudio === a) lineAudio = null;
+      resolve(ok);
+    };
+    a.addEventListener('ended', () => end(true));
+    a.addEventListener('error', () => end(false));
+    window.setTimeout(() => end(true), 20000);
+    void a.play().catch(() => end(false));
+  });
+}
 
 function cancelSpeech(): void {
   speechSeq++;
@@ -1045,6 +1071,15 @@ class ScenePlayer {
 
     if (b.k === 'line') {
       const who = b.仿声 ? 'ai' : b.who;
+      // 预生成的角色配音优先：每个角色是不同音色，浏览器里听得出区别。
+      const rec = playRecorded(`${who}|${b.text}`);
+      if (rec) {
+        void rec.then((ok) => {
+          if (this.paused || this.exited || !this.host.isConnected) return;
+          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, ok ? 220 : 600);
+        });
+        return;
+      }
       const pitch = VOICE_PITCH[who] ?? 0.95;
       const spoken = speakLine(b.text, pitch, b.仿声 ? 0.9 : (VOICE_RATE[who] ?? 0.98), b.仿声 ? VOICE_PREF.ai : VOICE_PREF[who]);
       if (spoken) {
@@ -1082,9 +1117,11 @@ class ScenePlayer {
     this.pauseBtn.classList.toggle('on', this.paused);
     if (this.paused) {
       this.sceneVideoEl.pause();
+      lineAudio?.pause();
       try { window.speechSynthesis?.pause(); } catch { /* ignore */ }
     } else {
       void this.sceneVideoEl.play().catch(() => undefined);
+      if (lineAudio) void lineAudio.play().catch(() => undefined);
       try { window.speechSynthesis?.resume(); } catch { /* ignore */ }
     }
   }
@@ -1743,6 +1780,21 @@ function endingScreen(s: GameState, ctx: Ctx): HTMLElement {
               onclick: () => { if (ctx.act({ type: 'ADVANCE_PHASE', to: 'S12' })) ctx.rerender(); },
             }, '【查看代价账本】')
           : null)));
+
+  // 结局视频：有素材就整段铺在结局画面下，文字/片尾叠在上面；没有就保持静态图。
+  const endVid = `video-ending/${key}`;
+  if (isVideo(endVid)) {
+    const layer = el('div', { class: 'ending-video' }, mediaNode(endVid, 'ending-video-el'));
+    host.prepend(layer);
+    const v = layer.querySelector('video');
+    if (v) {
+      v.loop = false;
+      v.muted = false;
+      v.playsInline = true;
+      v.addEventListener('error', () => layer.remove());
+      void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); });
+    }
+  }
 
   fadeOutCg(parts.cg, 2600);
   if (key === 'D') window.setTimeout(() => audio.play('printer'), 420);
