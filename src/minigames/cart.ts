@@ -1,20 +1,22 @@
-// S05 抢救样衣：推车接吊牌、躲纸箱。手机倾斜（体感）/ 方向键 / 鼠标或手指拖动。
+// S05 抢救样衣：横版推车。接住吊牌、躲开纸箱，越跑越快。
+// 手机倾斜（体感）/ 方向键 AD / 鼠标与手指拖动。
 
-import { countdown, h, type MiniEnv } from './frame';
+import { h, type MiniEnv } from './frame';
 
-interface Item { x: number; y: number; v: number; good: boolean; r: number }
+interface Fall { x: number; y: number; vy: number; kind: 'hanger' | 'box'; rot: number; vr: number; r: number }
+interface Pop { x: number; y: number; vy: number; life: number; text: string; color: string }
+interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string }
 
 export function cart(env: MiniEnv): void {
   const d = env.difficulty;
-  const seconds = [0, 22, 25, 28][d];
-  const spawnEvery = [0, 0.62, 0.5, 0.4][d];
-  const badRatio = [0, 0.28, 0.36, 0.45][d];
+  const seconds = [0, 26, 30, 34][d];
+  const spawnEvery = [0, 0.55, 0.44, 0.36][d];
+  const badRatio = [0, 0.34, 0.42, 0.5][d];
 
   const wrap = h('div', 'ct-wrap');
   const cv = h('canvas', 'ct-canvas');
-  const hud = h('div', 'ct-hud');
   const tilt = h('button', 'btn ghost ct-tilt', '开启体感（手机倾斜）');
-  wrap.append(cv, hud, tilt);
+  wrap.append(cv, tilt);
   env.stage.append(wrap);
   const g = cv.getContext('2d')!;
 
@@ -23,19 +25,30 @@ export function cart(env: MiniEnv): void {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     const r = wrap.getBoundingClientRect();
     W = r.width; H = r.height;
-    cv.width = W * dpr; cv.height = H * dpr;
+    cv.width = Math.max(1, Math.floor(W * dpr));
+    cv.height = Math.max(1, Math.floor(H * dpr));
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   fit();
   window.addEventListener('resize', fit);
   env.onCleanup(() => window.removeEventListener('resize', fit));
 
-  let px = 0.5; // 推车位置 0–1
-  let vx = 0;
+  let px = 0.5;
   let keyDir = 0;
   let tiltX: number | null = null;
-  let caught = 0; let spawnedGood = 0; let hits = 0;
-  const items: Item[] = [];
+  let caught = 0;
+  let combo = 0;
+  let lives = 3;
+  let shake = 0;
+  let flash = 0;
+  let timeLeft = seconds;
+  let spawnAcc = 0;
+  let t = 0;
+  let alive = true;
+  const falls: Fall[] = [];
+  const pops: Pop[] = [];
+  const sparks: Spark[] = [];
+  const motes = Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random() * 0.7, r: 0.4 + Math.random() * 1.4 }));
 
   const onKey = (e: KeyboardEvent, down: boolean): void => {
     if (['ArrowLeft', 'KeyA'].includes(e.code)) { keyDir = down ? -1 : (keyDir === -1 ? 0 : keyDir); e.preventDefault(); }
@@ -50,7 +63,7 @@ export function cart(env: MiniEnv): void {
   const ptr = (e: PointerEvent): void => {
     if (e.buttons === 0 && e.pointerType === 'mouse') return;
     const r = cv.getBoundingClientRect();
-    px = Math.max(0.06, Math.min(0.94, (e.clientX - r.left) / r.width));
+    px = Math.max(0.07, Math.min(0.93, (e.clientX - r.left) / r.width));
   };
   cv.addEventListener('pointerdown', ptr);
   cv.addEventListener('pointermove', ptr);
@@ -60,93 +73,223 @@ export function cart(env: MiniEnv): void {
     tiltX = Math.max(-1, Math.min(1, e.gamma / 25));
   };
   const enableTilt = async (): Promise<void> => {
-    const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
     try {
-      if (DOE?.requestPermission) {
-        const r = await DOE.requestPermission();
-        if (r !== 'granted') throw new Error('denied');
-      }
+      const D = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
+      if (D.requestPermission) await D.requestPermission();
       window.addEventListener('deviceorientation', onTilt);
-      tilt.textContent = '体感已开启';
-      tilt.disabled = true;
-    } catch {
-      tilt.textContent = '体感不可用 · 用方向键或拖动';
-      tilt.disabled = true;
-    }
+      tilt.remove();
+    } catch { /* 不支持就静默 */ }
   };
   tilt.onclick = () => { void enableTilt(); };
-  if (!('DeviceOrientationEvent' in window) || !matchMedia('(pointer: coarse)').matches) tilt.style.display = 'none';
-  else void enableTilt();
+  if (matchMedia('(pointer: coarse)').matches) void enableTilt();
+  else tilt.style.display = 'none';
   env.onCleanup(() => window.removeEventListener('deviceorientation', onTilt));
 
-  const left = countdown(env, seconds, () => {
-    const ratio = spawnedGood ? caught / spawnedGood : 0;
-    env.finish(ratio * 115 - hits * 8);
-  });
-
-  let last = performance.now();
-  let acc = 0;
-  let raf = 0;
-  const loop = (now: number): void => {
-    if (env.done()) return;
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    // 移动
-    if (tiltX !== null && keyDir === 0) px += tiltX * dt * 1.4;
-    vx = keyDir * 1.25;
-    px = Math.max(0.06, Math.min(0.94, px + vx * dt));
-    // 生成
-    acc += dt;
-    if (acc > spawnEvery) {
-      acc = 0;
-      const good = Math.random() > badRatio;
-      if (good) spawnedGood++;
-      items.push({ x: 0.05 + Math.random() * 0.9, y: -0.05, v: 0.32 + Math.random() * 0.2 + d * 0.06, good, r: good ? 0.028 : 0.04 });
-    }
-    // 更新 + 碰撞
-    const cartY = 0.86;
-    for (const it of items) it.y += it.v * dt;
-    for (let i = items.length - 1; i >= 0; i--) {
-      const it = items[i];
-      if (it.y > cartY - 0.03 && it.y < cartY + 0.05 && Math.abs(it.x - px) < 0.085) {
-        items.splice(i, 1);
-        if (it.good) caught++; else { hits++; wrap.classList.remove('ct-hit'); void wrap.offsetWidth; wrap.classList.add('ct-hit'); }
-      } else if (it.y > 1.1) items.splice(i, 1);
-    }
-    draw();
-    hud.textContent = `吊牌 ${caught}　撞箱 ${hits}　${Math.ceil(left())}s`;
-    raf = requestAnimationFrame(loop);
+  const punch = (): void => {
+    try {
+      const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC();
+      const o = ac.createOscillator(); const gn = ac.createGain();
+      o.frequency.setValueAtTime(150, ac.currentTime);
+      o.frequency.exponentialRampToValueAtTime(58, ac.currentTime + 0.16);
+      gn.gain.setValueAtTime(0.22, ac.currentTime);
+      gn.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.2);
+      o.connect(gn).connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.22);
+      window.setTimeout(() => { void ac.close(); }, 400);
+    } catch { /* ignore */ }
   };
-  raf = requestAnimationFrame(loop);
-  env.onCleanup(() => cancelAnimationFrame(raf));
 
-  const draw = (): void => {
-    g.clearRect(0, 0, W, H);
-    // 地面透视线
-    g.strokeStyle = 'rgba(226,185,138,.12)';
-    g.lineWidth = 1;
-    for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo((W * i) / 6, 0); g.lineTo((W * i) / 6, H); g.stroke(); }
-    for (const it of items) {
-      const x = it.x * W; const y = it.y * H; const r = it.r * Math.min(W, H) * 1.6;
-      if (it.good) {
-        g.fillStyle = '#f2e6cf';
-        g.beginPath(); g.roundRect(x - r * 0.6, y - r, r * 1.2, r * 1.6, 3); g.fill();
-        g.fillStyle = '#c9503f'; g.beginPath(); g.arc(x, y - r * 0.6, r * 0.16, 0, Math.PI * 2); g.fill();
-        g.fillStyle = '#3a2a1a'; g.font = `${Math.max(9, r * 0.5)}px sans-serif`; g.textAlign = 'center'; g.fillText('B', x, y + r * 0.35);
-      } else {
-        g.fillStyle = '#7a5a3a'; g.fillRect(x - r, y - r * 0.8, r * 2, r * 1.6);
-        g.strokeStyle = '#4a3420'; g.lineWidth = 2; g.strokeRect(x - r, y - r * 0.8, r * 2, r * 1.6);
-        g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.stroke();
+  const spawn = (): void => {
+    const bad = Math.random() < badRatio;
+    falls.push({
+      x: 0.1 + Math.random() * 0.8,
+      y: -0.06,
+      vy: 0.34 + Math.random() * 0.16,
+      kind: bad ? 'box' : 'hanger',
+      rot: (Math.random() - 0.5) * 0.5,
+      vr: (Math.random() - 0.5) * 2,
+      r: bad ? 0.045 : 0.03,
+    });
+  };
+
+  const drawCart = (x: number): void => {
+    const y = H - 42;
+    g.save();
+    g.translate(x, y);
+    g.fillStyle = 'rgba(0,0,0,.4)';
+    g.beginPath(); g.ellipse(0, 20, 32, 6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#d9b273';
+    g.beginPath(); g.roundRect(-32, -2, 64, 11, 4); g.fill();
+    g.fillStyle = '#b8905a';
+    g.beginPath(); g.roundRect(-32, 7, 64, 5, 3); g.fill();
+    g.fillStyle = '#2b2f36';
+    g.beginPath(); g.arc(-20, 16, 6.5, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(20, 16, 6.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#e8dcc4'; g.lineWidth = 2.6; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-28, -2); g.lineTo(-35, -17); g.stroke();
+    g.beginPath(); g.moveTo(28, -2); g.lineTo(35, -17); g.stroke();
+    g.restore();
+  };
+
+  const drawFall = (f: Fall): void => {
+    g.save();
+    g.translate(f.x * W, f.y * H);
+    g.rotate(f.rot);
+    if (f.kind === 'hanger') {
+      g.shadowColor = 'rgba(240,213,162,.85)'; g.shadowBlur = 12;
+      g.strokeStyle = '#f0d5a2'; g.lineWidth = 2.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(-12, 4); g.lineTo(0, -2); g.lineTo(12, 4); g.stroke();
+      g.shadowBlur = 0;
+      g.fillStyle = '#f7f2e7';
+      g.beginPath(); g.roundRect(-7, 6, 14, 10, 2); g.fill();
+      g.fillStyle = '#a8322c'; g.font = 'bold 8px sans-serif'; g.textAlign = 'center';
+      g.fillText('B', 0, 14);
+    } else {
+      g.fillStyle = '#8a6a45';
+      g.beginPath(); g.roundRect(-17, -13, 34, 26, 4); g.fill();
+      g.strokeStyle = '#5f472c'; g.lineWidth = 1.8;
+      g.beginPath(); g.moveTo(-17, -2); g.lineTo(17, -2); g.stroke();
+      g.strokeStyle = '#c9a05a'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, -13); g.lineTo(0, 13); g.stroke();
+    }
+    g.restore();
+  };
+
+  const loop = (): void => {
+    if (!alive) return;
+    const dt = 1 / 60;
+    t += dt;
+    timeLeft = Math.max(0, timeLeft - dt);
+
+    const dir = tiltX !== null ? tiltX : keyDir;
+    px = Math.max(0.07, Math.min(0.93, px + dir * 0.95 * dt));
+    const cartX = px * W;
+    const cartY = H - 42;
+
+    const ramp = 1 + (1 - timeLeft / seconds) * 0.9;
+    spawnAcc += dt;
+    if (spawnAcc >= spawnEvery / ramp) { spawnAcc = 0; spawn(); }
+
+    for (let i = falls.length - 1; i >= 0; i--) {
+      const f = falls[i];
+      f.y += f.vy * dt * ramp;
+      f.rot += f.vr * dt;
+      const dx = Math.abs(f.x * W - cartX);
+      const dy = Math.abs(f.y * H - (cartY - 10));
+      if (dx < 44 && dy < 34) {
+        falls.splice(i, 1);
+        if (f.kind === 'hanger') {
+          combo++;
+          caught++;
+          const add = 10 + Math.min(20, combo * 2);
+          pops.push({ x: f.x * W, y: f.y * H - 12, vy: -34, life: 0.9, text: `+${add}`, color: '#f0d5a2' });
+          for (let k = 0; k < 8; k++) sparks.push({ x: f.x * W, y: f.y * H, vx: (Math.random() - 0.5) * 130, vy: (Math.random() - 0.7) * 130, life: 0.5, color: '#f0d5a2' });
+        } else {
+          lives--;
+          combo = 0;
+          flash = 0.45;
+          shake = 9;
+          punch();
+          pops.push({ x: f.x * W, y: f.y * H - 12, vy: -26, life: 0.9, text: '摔了', color: '#c9503f' });
+          for (let k = 0; k < 14; k++) sparks.push({ x: f.x * W, y: f.y * H, vx: (Math.random() - 0.5) * 220, vy: (Math.random() - 0.6) * 200, life: 0.6, color: '#c9503f' });
+        }
+        continue;
+      }
+      if (f.y > 1.12) {
+        if (f.kind === 'hanger') combo = 0;
+        falls.splice(i, 1);
       }
     }
-    // 推车
-    const cx = px * W; const cy = 0.86 * H; const cw = 0.17 * W;
-    g.fillStyle = '#c9503f';
-    g.fillRect(cx - cw / 2, cy - 14, cw, 22);
-    g.fillStyle = '#e2b98a';
-    g.fillRect(cx - cw / 2 + 6, cy - 30, cw - 12, 16);
-    g.fillStyle = '#222';
-    g.beginPath(); g.arc(cx - cw / 3, cy + 12, 6, 0, Math.PI * 2); g.arc(cx + cw / 3, cy + 12, 6, 0, Math.PI * 2); g.fill();
+
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 220 * dt; s.life -= dt;
+      if (s.life <= 0) sparks.splice(i, 1);
+    }
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const p = pops[i];
+      p.y += p.vy * dt; p.life -= dt;
+      if (p.life <= 0) pops.splice(i, 1);
+    }
+    flash = Math.max(0, flash - dt * 1.6);
+    shake = Math.max(0, shake - dt * 42);
+
+    g.save();
+    if (shake > 0.3) g.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#0e1218');
+    sky.addColorStop(0.6, '#171b21');
+    sky.addColorStop(1, '#241f1a');
+    g.fillStyle = sky; g.fillRect(-20, -20, W + 40, H + 40);
+
+    g.strokeStyle = 'rgba(201,160,90,.12)'; g.lineWidth = 2;
+    for (let i = 0; i < 7; i++) {
+      const x = ((i * 180 + t * 26) % (W + 240)) - 120;
+      g.beginPath(); g.moveTo(x, 40); g.lineTo(x, H - 72); g.stroke();
+      for (let r = 0; r < 3; r++) {
+        const y = 92 + r * 60;
+        g.beginPath(); g.moveTo(x - 24, y); g.lineTo(x + 24, y); g.stroke();
+        g.fillStyle = 'rgba(201,160,90,.05)';
+        g.fillRect(x - 22, y - 22, 44, 20);
+      }
+    }
+    g.fillStyle = 'rgba(201,160,90,.05)'; g.fillRect(0, H - 62, W, 62);
+    g.strokeStyle = 'rgba(201,160,90,.16)';
+    for (let i = 0; i <= 10; i++) {
+      const x = (i / 10) * W;
+      g.beginPath(); g.moveTo(W / 2 + (x - W / 2) * 0.35, H - 62); g.lineTo(x, H); g.stroke();
+    }
+    for (const m of motes) {
+      g.fillStyle = `rgba(240,213,162,${0.05 + m.r * 0.03})`;
+      g.beginPath(); g.arc(m.x * W, (m.y * H + Math.sin(t * 0.7 + m.x * 9) * 8), m.r, 0, Math.PI * 2); g.fill();
+    }
+
+    for (const f of falls) drawFall(f);
+    drawCart(cartX);
+
+    for (const s of sparks) {
+      g.globalAlpha = Math.max(0, s.life / 0.6);
+      g.fillStyle = s.color;
+      g.beginPath(); g.arc(s.x, s.y, 2, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    g.textAlign = 'center';
+    for (const p of pops) {
+      g.globalAlpha = Math.max(0, p.life / 0.9);
+      g.fillStyle = p.color; g.font = 'bold 15px sans-serif';
+      g.fillText(p.text, p.x, p.y);
+    }
+    g.globalAlpha = 1;
+
+    g.textAlign = 'left';
+    g.fillStyle = '#e8dcc4'; g.font = 'bold 13px monospace';
+    g.fillText(`吊牌 ${caught}`, 14, 22);
+    g.fillStyle = '#c9a05a';
+    g.fillText(combo > 1 ? `连击 ×${combo}` : '', 108, 22);
+    g.textAlign = 'right';
+    g.fillStyle = timeLeft < 6 ? '#e0776a' : '#cfc7b6';
+    g.fillText(`${Math.ceil(timeLeft)}s`, W - 14, 22);
+    for (let i = 0; i < 3; i++) {
+      g.fillStyle = i < lives ? '#c9503f' : 'rgba(255,255,255,.18)';
+      g.beginPath(); g.arc(14 + i * 16, 40, 5, 0, Math.PI * 2); g.fill();
+    }
+    if (flash > 0) {
+      g.fillStyle = `rgba(201,80,63,${flash * 0.35})`;
+      g.fillRect(-20, -20, W + 40, H + 40);
+    }
+    g.restore();
+
+    if (timeLeft <= 0 || lives <= 0) {
+      alive = false;
+      env.finish(Math.max(0, Math.min(100, Math.round((caught / 18) * 100))));
+      return;
+    }
+    requestAnimationFrame(loop);
   };
-  env.status('接住 B 吊牌，躲开纸箱');
+
+  requestAnimationFrame(loop);
+  env.onCleanup(() => { alive = false; });
 }

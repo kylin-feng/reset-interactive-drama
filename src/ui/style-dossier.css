@@ -1586,3 +1586,27 @@ body.edit-mode .video-waiting { display: flex; }
 #app .ending-body .nar .dlg-text { font-style: italic; color: #f2e9d9; font-weight: 500; }
 #app .ending-body .sys .dlg-text { font-size: 13px; color: #ded6c6; font-family: var(--font-mono, monospace); }
 #app .ending-body .ending-card { margin-top: 14px; }
+
+/* ================================================================
+   协商屏：聊天区不塌陷、快捷句有面板、交易卡不被压扁
+   ================================================================ */
+
+#app .negotiator .chat { flex: 0 0 auto; }
+#app .negotiator-chat { min-height: 212px; }
+#app .negotiator .chat-log { min-height: 168px; max-height: 34vh; }
+#app .negotiator .chat-log:empty { display: flex; }
+#app .negotiator .chat-log:empty::before {
+  content: '和归档助手谈谈条件 —— 它不执行交易，只认程序生成的交易卡。';
+  font-size: 12.5px;
+  letter-spacing: .04em;
+  color: #8b93a3;
+}
+#app .negotiator .quick-row {
+  padding: 10px;
+  border-radius: var(--r-sm);
+  background: rgba(6, 9, 12, .74);
+  border: 1px solid rgba(166, 180, 205, .15);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+#app .negotiator .deal-card { flex: none; }

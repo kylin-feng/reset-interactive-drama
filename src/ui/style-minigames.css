@@ -437,8 +437,8 @@
 
 .ct-wrap {
   position: relative;
-  width: min(640px, 92%);
-  aspect-ratio: 4 / 3;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: 6px;
   overflow: hidden;
   background: #16181d;

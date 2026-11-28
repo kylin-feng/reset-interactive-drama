@@ -71,7 +71,18 @@ function render(): void {
 // 先读取本机素材替换（IndexedDB），再渲染首屏，避免第一帧闪回默认图。
 void initMedia()
   .catch(() => undefined)
-  .finally(() => render());
+  .finally(() => {
+    render();
+    // 开发用：?mini=cart / puzzle / rhythm … 直接试玩某个小游戏，不用走剧情。
+    const miniId = new URLSearchParams(location.search).get('mini');
+    if (miniId) {
+      void import('./minigames').then((m) => {
+        const id = miniId as Parameters<typeof m.runMini>[0];
+        if (!m.MINI_LIST.some((x) => x.id === id)) return;
+        void (id === 'clock' ? m.runClock('18:42') : m.runMini(id));
+      });
+    }
+  });
 
 // 首次手势后初始化 WebAudio；模块自身也会监听，这里主动调用一次保证确定性。
 document.addEventListener('pointerdown', () => audio.init(), { capture: true, once: true });
