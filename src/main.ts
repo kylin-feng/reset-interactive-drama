@@ -16,7 +16,6 @@ import { installEditor } from './ui/editor';
 import { installAssets } from './ui/assets';
 import { initMedia } from './config/media';
 import { track } from './ui/progress';
-import { showIntro } from './ui/intro';
 import { audio } from './ui/audio';
 
 installStageStyles();
@@ -41,6 +40,8 @@ function act(action: Omit<Action, 'session_id' | 'state_version'>): boolean {
     return false;
   }
   state = r.state;
+  // 记录最近一次存档时间（标题页右侧详情用）。
+  try { localStorage.setItem('reset.savedAt.v1', new Date().toISOString()); } catch { /* ignore */ }
   // 本局回顾只属于当前这一局；新游戏 / 开启另一条时间线时清空。
   if (action.type === 'NEW_GAME' || action.type === 'START_GAME') clearHistory();
   return true;
@@ -70,11 +71,7 @@ function render(): void {
 // 先读取本机素材替换（IndexedDB），再渲染首屏，避免第一帧闪回默认图。
 void initMedia()
   .catch(() => undefined)
-  .finally(() => {
-    render();
-    // 首次打开先放片头；播完/跳过后淡出（标题已在下面渲染好）。
-    showIntro();
-  });
+  .finally(() => render());
 
 // 首次手势后初始化 WebAudio；模块自身也会监听，这里主动调用一次保证确定性。
 document.addEventListener('pointerdown', () => audio.init(), { capture: true, once: true });

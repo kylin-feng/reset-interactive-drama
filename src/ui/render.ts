@@ -14,7 +14,7 @@ import { ENDING_KEYS, ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '.
 import { progress } from './progress';
 import { showIntro } from './intro';
 import {
-  clear, dialogueLine, el, motionReduced, narration, openHistory, openSettings,
+  clear, dialogueLine, el, getUiSettings, motionReduced, narration, openHistory, openSettings,
   pushHistory, resetTransition, sysLine, toast, typingDelay,
 } from './components';
 import { audio, type AmbienceId } from './audio';
@@ -293,7 +293,7 @@ function specFor(scene: SceneDef): StageSpec {
 }
 
 function stageStyle(spec: StageSpec): string {
-  return `--grain-o:${spec.grain};--vig:${spec.vig};--bar:11vh`;
+  return `--grain-o:${spec.grain};--vig:${spec.vig};--bar:clamp(14px,4.4vh,46px)`;
 }
 
 // ================================================================ 通用舞台图层
@@ -581,66 +581,103 @@ function modal(title: string, body: string, buttons: [string, () => void][]): HT
 
 // ---------------- 标题 ----------------
 
+/** 标题页右侧：最近存档时间（今天/昨天/日期）。 */
+function savedAtLabel(): string {
+  try {
+    const raw = localStorage.getItem('reset.savedAt.v1');
+    if (!raw) return '—';
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return '—';
+    const now = new Date();
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    if (d.toDateString() === now.toDateString()) return `今天 ${hh}:${mm}`;
+    const y = new Date(now);
+    y.setDate(now.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return `昨天 ${hh}:${mm}`;
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${hh}:${mm}`;
+  } catch { return '—'; }
+}
+
+function phaseTitle(s: GameState): string {
+  if (s.ending) return `结局 ${s.ending}`;
+  if (s.phase === 'TITLE') return '未开局';
+  try { return `${s.phase} · ${sceneFor(s.phase, s).title}`; } catch { return s.phase; }
+}
+
+function lastChoiceLabel(s: GameState): string {
+  if (s.reset2) return s.reset2 === 'SELF' ? '第二次重启 · 以转正承诺交换' : '第二次重启 · 动用李航账号';
+  if (s.reset1) return `第一次重启 · ${s.reset1}`;
+  if (s.withdrawal) return s.withdrawal === 'JOINT' ? '联名撤页 · 叫李航一起核对' : '独自撤页 · 先撤回再解释';
+  return '—';
+}
+
 function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
-  const facts: [string, string][] = [
-    ['案件编号', 'XH-0312'],
-    ['案发时刻', '23:59'],
-    ['轮次 / 重启', '3 / 2'],
-    ['结局', '6（含 2 隐藏）'],
-    ['主路径', '58 条'],
-  ];
-  return el('div', { class: 'dossier-screen' },
-    el('div', { class: 'dossier-spread' },
-      // 左页：案卷封面 + 目录
-      el('div', { class: 'sheet dossier-left' },
-        el('div', { class: 'binding' }),
-        el('div', { class: 'sheet-head' },
-          el('div', { class: 'case-no' }, 'CASE XH-0312 · 星海样衣'),
-          el('h1', { class: 'game-title' }, '重启 RESET'),
-          el('div', { class: 'subtitle' }, '互动剧 · 裁员前夜的署名问题')),
-        el('nav', { class: 'dossier-menu' },
-          el('button', {
-            class: 'menu-main',
-            onclick: () => { ctx.act({ type: 'START_GAME' }); ctx.rerender(); },
-          }, '继续游戏 / 开始新游戏'),
-          el('button', { class: 'menu-item', onclick: () => showGallery() }, '角色档案', el('small', {}, '7 人')),
-          el('button', {
-            class: 'menu-item',
-            onclick: () => openTreePanel(s),
-          }, '剧情树', el('small', {}, `${progress().seen.length} 节点`)),
-          el('button', {
-            class: 'menu-item',
-            onclick: () => openArchive(s),
-          }, '结局与 CG', el('small', {}, `${progress().endings.length}/${ENDING_KEYS.length}`)),
-          el('button', {
-            class: 'menu-item',
-            onclick: () => showIntro({ force: true }),
-          }, '重看开场', el('small', {}, '片头 35s'))),
-        el('div', { style: 'padding:0 22px 22px;display:flex;align-items:center;gap:12px' },
-          el('span', { class: 'seal' }, '机密 · 待签批'),
-          el('span', { style: 'font-size:11px;letter-spacing:.16em;color:#7d6142' }, '仅限内部传阅'))),
-      // 右页：主视觉 + 案卷信息
-      el('div', { class: 'sheet dossier-right' },
-        (() => {
-          // 首页主视觉：优先用上传的首页视频，其次用图片。
-          // 这里直接取 mediaUrl，避免“先渲染旧图、再被替换”的闪烁。
-          const videoKey = 'ui/title_video';
-          const imgKey = 'cg/title_keyart';
-          const host = el('div', { class: 'dossier-art' });
-          if (isVideo(videoKey)) {
-            host.append(mediaNode(videoKey, 'dossier-art-media'));
-          } else {
-            host.style.backgroundImage = `url(${mediaUrl(imgKey)})`;
-          }
-          return host;
-        })(),
-        el('dl', { class: 'case-facts' },
-          ...facts.map(([k, v]) => el('div', { class: 'row' }, el('b', {}, k), el('span', {}, v))),
-          el('div', { class: 'row' },
-            el('b', {}, '当前进度'),
-            el('span', {}, s.phase === 'TITLE' ? '未开局' : `${s.phase} · 证据 ${Object.keys(s.evidence ?? {}).length}`))),
-        el('div', { style: 'margin:auto 18px 16px;text-align:right' },
-          el('span', { style: 'font-size:11px;letter-spacing:.14em;color:#7d6142' }, 'RESET · 互动剧 V2.0')))));
+  const p = progress();
+  const endingPct = Math.round((p.endings.length / ENDING_KEYS.length) * 100);
+  const start = (): void => {
+    const go = (): void => { ctx.act({ type: 'START_GAME' }); ctx.rerender(); };
+    // 开场与「开始游戏」绑定：点击即播，播完或跳过直接进第一场。
+    showIntro({ onDone: go });
+  };
+  const started = s.phase !== 'TITLE' || !!s.ending;
+
+  const bg = el('div', { class: 'ts-bg' });
+  bg.style.backgroundImage = `url(${mediaUrl('cg/title_keyart')})`;
+
+  const art = el('div', { class: 'ts-art' });
+  if (isVideo('ui/title_video')) art.append(mediaNode('ui/title_video', 'ts-art-media'));
+  else art.style.backgroundImage = `url(${mediaUrl('cg/title_keyart')})`;
+
+  const nav = (glyph: string, label: string, sub: string | null, onClick: () => void, primary = false): HTMLElement =>
+    el('button', { class: `ts-nav${primary ? ' primary' : ''}`, onclick: onClick },
+      el('span', { class: 'ts-nav-ico' }, glyph),
+      el('span', { class: 'ts-nav-label' }, label),
+      sub == null ? null : el('small', {}, sub));
+
+  const save = (thumbKey: string, title: string, sub: string, onClick: () => void, primary = false): HTMLElement =>
+    el('button', { class: `ts-save${primary ? ' primary' : ''}`, onclick: onClick },
+      el('span', { class: 'ts-thumb', style: `background-image:url(${mediaUrl(thumbKey)})` }),
+      el('span', { class: 'ts-save-body' }, el('b', {}, title), el('small', {}, sub)),
+      el('span', { class: 'ts-save-go' }, '▶'));
+
+  const fact = (ico: string, label: string, value: string, cls = ''): HTMLElement =>
+    el('div', { class: `ts-fact${cls ? ' ' + cls : ''}` },
+      el('span', { class: 'ts-fact-ico' }, ico),
+      el('b', {}, label),
+      el('span', { class: 'ts-fact-v' }, value));
+
+  return el('div', { class: 'title-screen' },
+    bg,
+    el('aside', { class: 'ts-rail' },
+      el('div', { class: 'ts-brand' },
+        el('b', {}, '重启 RESET'),
+        el('small', {}, 'CASE XH-0312 · 星海样衣')),
+      nav('▶', '继续游戏', null, start, true),
+      nav('❖', '剧情树', `${p.seen.length} 节点`, () => openTreePanel(s)),
+      nav('▣', '结局与 CG', `${p.endings.length}/${ENDING_KEYS.length}`, () => openArchive(s)),
+      nav('◍', '角色档案', '7 人', () => showGallery()),
+      nav('⚙', '设置', null, () => openSettings())),
+    el('section', { class: 'ts-list' },
+      el('div', { class: 'ts-list-head' },
+        el('h2', {}, '存档'),
+        el('span', {}, '单存档 · 自动保存')),
+      save('cg/title_keyart', started ? '继续游戏' : '开始游戏', phaseTitle(s), start, true),
+      save('env/street', '结局与 CG', `已收集 ${p.endings.length} / ${ENDING_KEYS.length}`, () => openArchive(s)),
+      save('scene-desk', '剧情树', `${p.seen.length} 个节点已点亮`, () => openTreePanel(s)),
+      el('div', { class: 'ts-note' }, '+ 多存档 / 手动存档 · 后续版本')),
+    el('aside', { class: 'ts-detail' },
+      art,
+      el('dl', { class: 'ts-facts' },
+        fact('◷', '存档时间', savedAtLabel()),
+        fact('▤', '当前章节', phaseTitle(s)),
+        fact('⑂', '上次选择', lastChoiceLabel(s)),
+        el('div', { class: 'ts-fact bar' },
+          el('span', { class: 'ts-fact-ico' }, '♥'),
+          el('b', {}, '结局收集'),
+          el('span', { class: 'ts-bar' }, el('i', { style: `width:${endingPct}%` })),
+          el('em', {}, `${endingPct}%`))),
+      el('button', { class: 'ts-cta', onclick: start }, `▶ ${started ? '继续游戏' : '开始游戏'}`)));
 }
 
 /** 结局配图槽位（与 hub 的 ENDING_IMG 保持一致，这里独立一份避免静态引入 hub）。 */
@@ -810,6 +847,61 @@ function sceneScreen(s: GameState, ctx: Ctx): HTMLElement {
   return new ScenePlayer(scene, s, exit, s.phase === 'S09' ? s09Chat : undefined).host;
 }
 
+// ---------------- 配音（无视频时的静帧场次） ----------------
+// 用系统中文 TTS 给每句台词配音；按角色分音色，仿声/归档助手压低音高。
+
+/** 角色音色：pitch 越低越沉。 */
+const VOICE_PITCH: Partial<Record<CharId, number>> = {
+  chenmo: 1.06, xulan: 1.0, zhouning: 1.04,
+  lihang: 0.86, wang: 0.78, zhouye: 0.88,
+  ai: 0.55, sys: 0.95,
+};
+
+let speechSeq = 0;
+let speechResolve: (() => void) | null = null;
+
+function cancelSpeech(): void {
+  speechSeq++;
+  // 取消时也要兑现上一句的 Promise，否则等它推进的场景会卡住。
+  speechResolve?.();
+  speechResolve = null;
+  try { window.speechSynthesis?.cancel(); } catch { /* ignore */ }
+}
+
+/** 说一句；不支持/静音时返回 null，交给定时推进兜底。 */
+function speakLine(text: string, pitch: number, rate: number): Promise<void> | null {
+  const synth = window.speechSynthesis;
+  if (!synth || typeof SpeechSynthesisUtterance === 'undefined') return null;
+  if (getUiSettings().muted) return null;
+  const clean = text.replace(/[▸◆]/g, '').trim();
+  if (!clean) return null;
+
+  cancelSpeech();
+  const my = speechSeq;
+  return new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(clean);
+    u.lang = 'zh-CN';
+    u.pitch = pitch;
+    u.rate = rate;
+    u.volume = 1;
+    const voices = synth.getVoices().filter((v) => /zh|chinese|中文|普通话/i.test(`${v.lang} ${v.name}`));
+    if (voices.length) u.voice = voices[0];
+    let done = false;
+    const end = (): void => {
+      if (done) return;
+      done = true;
+      if (speechResolve === end) speechResolve = null;
+      resolve();
+    };
+    speechResolve = end;
+    u.onend = end;
+    u.onerror = end;
+    // 某些系统不给 onend 回调：按字数估算兜底。
+    window.setTimeout(() => { if (my === speechSeq) end(); }, Math.min(15000, 1400 + clean.length * 210));
+    try { synth.speak(u); } catch { end(); }
+  });
+}
+
 class ScenePlayer {
   readonly host: HTMLElement;
   private readonly scene: SceneDef;
@@ -827,13 +919,14 @@ class ScenePlayer {
   private hudKey = '';
   private hudTimer = 0;
   private chapterTimer = 0;
-  private chapterActive = false;
   private typing: { finish: () => void } | null = null;
   private typeTimer = 0;
   private playTimer = 0;
   private paused = false;
   private i = 0;
   private exited = false;
+  private readonly sceneVideoEl: HTMLVideoElement | null;
+  private readonly videoMode: boolean;
   private readonly playbar: HTMLElement;
   private readonly pauseBtn: HTMLButtonElement;
 
@@ -842,6 +935,7 @@ class ScenePlayer {
     this.spec = specFor(scene);
     this.s = s;
     this.exit = exit;
+    cancelSpeech(); // 上一场没说完的配音不要盖到这一场
     const parts = stageBase(this.spec, scene.id, true);
     this.castLayer = parts.cast;
     this.aiEl = parts.ai;
@@ -856,13 +950,14 @@ class ScenePlayer {
         el('span', { class: 'scene-tag' }, `${scene.id}`),
         el('span', { class: 'scene-title' }, scene.title),
         el('span', { class: 'scene-time' }, scene.time)),
-      // 影视剧：画面（视频/静帧）+ 字幕，不再有滚动文字框。
-      (this.sub = el('div', { class: 'subtitle-host' })),
       // 兼容保留（隐藏）：打字机目标仍存在，不破坏回顾。
       el('div', { class: 'scene-body', style: 'display:none' },
         el('div', { class: 'panel-host' }),
         el('div', { class: 'beat-log' })),
-      (this.dlg = el('div', { class: 'dlg-box' }, el('div', { class: 'beat-actions' }))));
+      // 字幕和出口同住底部渐变条：字幕在上、按钮在下，随窗口高度自适应，不再各自绝对定位打架。
+      (this.dlg = el('div', { class: 'dlg-box' },
+        (this.sub = el('div', { class: 'subtitle-host' })),
+        el('div', { class: 'beat-actions' }))));
 
     // 影游节奏：自动推进，不靠点击翻页。只保留「暂停」与「跳过本段」。
     this.pauseBtn = el('button', { class: 'pbtn pause', onclick: () => this.togglePause() }, '暂停');
@@ -880,8 +975,23 @@ class ScenePlayer {
     }
     fadeOutCg(parts.cg, 3000);
     this.startSceneSounds();
-    // 影视剧形态：不再弹拍立得立绘（用户明确要求去 CG / 立绘），全部交给视频层与字幕。
+    // 影视剧形态：不再弹拍立得立绘（用户明确要求去 CG / 立绘），全部交给视频层。
     this.showChapter();
+
+    // 视频当画面、字幕+配音讲故事：两者叠在一起，而不是二选一。
+    this.sceneVideoEl = this.host.querySelector('.stage-video-el') as HTMLVideoElement | null;
+    this.videoMode = !!this.host.querySelector('.stage-video.has-video') && !!this.sceneVideoEl;
+    cancelSpeech();
+    if (this.videoMode && this.sceneVideoEl) {
+      const v = this.sceneVideoEl;
+      // 镜头只有 8 秒，台词可能更长：循环播放，别在最后定格。
+      v.loop = true;
+      v.muted = true;
+      v.addEventListener('error', () => { if (this.host.isConnected) this.showExit(); });
+      void v.play().catch(() => undefined);
+    } else {
+      this.pauseBtn.remove(); // 静帧没有播放过程，暂停无意义
+    }
     this.advance();
     if (chat) chat(this.host, s);
   }
@@ -906,11 +1016,33 @@ class ScenePlayer {
     this.aiEl.classList.toggle('idle', this.scene.id !== 'S08' && this.scene.id !== 'S09');
   }
 
-  /** 自动播放：按台词长度给出停留时间，打字机耗时不额外叠加。 */
+  /** 自动播放：优先等配音说完；没有 TTS 时按台词长度兜底。 */
   private schedule(b: Beat): void {
     window.clearTimeout(this.playTimer);
     if (this.paused) return;
     const len = b.k === 'line' || b.k === 'nar' || b.k === 'sys' ? b.text.length : 0;
+
+    if (b.k === 'line') {
+      const pitch = b.仿声 ? VOICE_PITCH.ai! : (VOICE_PITCH[b.who] ?? 0.95);
+      const spoken = speakLine(b.text, pitch, b.仿声 ? 0.92 : 0.98);
+      if (spoken) {
+        void spoken.then(() => {
+          if (this.paused || !this.host.isConnected) return;
+          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 240);
+        });
+        return;
+      }
+    } else if (b.k === 'nar' || b.k === 'sys') {
+      const spoken = speakLine(b.text, 0.95, 1.0);
+      if (spoken) {
+        void spoken.then(() => {
+          if (this.paused || !this.host.isConnected) return;
+          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 220);
+        });
+        return;
+      }
+    }
+
     const hold = b.k === 'panel' ? 2300 : b.k === 'video' ? 2600 : Math.min(3400, Math.max(1200, 800 + len * 38));
     const typing = len * Math.max(0, typingDelay());
     this.playTimer = window.setTimeout(() => {
@@ -922,32 +1054,33 @@ class ScenePlayer {
   }
 
   private togglePause(): void {
+    if (!this.videoMode || !this.sceneVideoEl) return;
     this.paused = !this.paused;
     this.pauseBtn.textContent = this.paused ? '继续' : '暂停';
     this.pauseBtn.classList.toggle('on', this.paused);
     if (this.paused) {
-      window.clearTimeout(this.playTimer);
-      this.typing?.finish();
-      return;
+      this.sceneVideoEl.pause();
+      try { window.speechSynthesis?.pause(); } catch { /* ignore */ }
+    } else {
+      void this.sceneVideoEl.play().catch(() => undefined);
+      try { window.speechSynthesis?.resume(); } catch { /* ignore */ }
     }
-    const current = this.scene.beats[Math.max(0, this.i - 1)];
-    if (current) this.schedule(current);
   }
 
-  /** 跳过本段：瞬间铺完剩余节拍与出口，不触发任何状态转移。 */
+  /** 跳过本段：结束本场视频，直接出交互出口，不触发状态转移。 */
   private skipScene(): void {
     window.clearTimeout(this.playTimer);
     this.typing?.finish();
-    while (this.i < this.scene.beats.length) {
-      this.showBeat(this.scene.beats[this.i]);
-      this.i++;
-    }
+    this.sceneVideoEl?.pause();
+    cancelSpeech();
     this.showExit();
   }
 
   advance(): void {
-    if (this.i < this.scene.beats.length) {
+    while (this.i < this.scene.beats.length) {
       const beat = this.scene.beats[this.i];
+      // 没有回放素材的 V 拍直接跳过，不要空等也不要播占位文案
+      if (beat.k === 'video' && !isVideo(`video/${beat.id}`)) { this.i++; continue; }
       this.showBeat(beat);
       this.i++;
       this.schedule(beat);
@@ -970,18 +1103,14 @@ class ScenePlayer {
       return;
     }
     if (b.k === 'video') {
-      audio.play('whoosh');
       const slotKey = `video/${b.id}`;
-      const hasVideo = isVideo(slotKey);
-      if (hasVideo) {
-        // 回放即画面：全屏盖一层播这段视频，播的字幕只留一行提示。
-        const replay = el('div', { class: 'stage-replay' },
-          mediaNode(slotKey, 'stage-replay-el'));
-        this.host.append(replay);
-        window.setTimeout(() => { if (replay.isConnected) replay.remove(); }, 6200);
-      }
-      say(el('div', { class: 'sub-line sub-sys' },
-        hasVideo ? `${b.id} · 现场回放 ▶` : `${b.id} · 现场回放（等待视频上传 · ${slotKey}）`));
+      if (!isVideo(slotKey)) return; // 没上传回放视频：不把"等待上传"当台词播给玩家
+      audio.play('whoosh');
+      const replay = el('div', { class: 'stage-replay' },
+        mediaNode(slotKey, 'stage-replay-el'));
+      this.host.append(replay);
+      window.setTimeout(() => { if (replay.isConnected) replay.remove(); }, 6200);
+      say(el('div', { class: 'sub-line sub-sys' }, `${b.id} · 现场回放 ▶`));
       this.scrollLog();
       return;
     }
@@ -1128,10 +1257,8 @@ class ScenePlayer {
         el('div', { class: 'chapter-title' }, chapter.title),
         el('div', { class: 'chapter-sub' }, chapter.sub)));
     this.chapterHost.append(card);
-    this.chapterActive = true;
     const dismiss = (): void => {
       window.clearTimeout(this.chapterTimer);
-      this.chapterActive = false;
       card.remove();
     };
     this.chapterTimer = window.setTimeout(dismiss, 1240);

@@ -1,6 +1,7 @@
 /* ================================================================
-   小游戏样式（此前 mini-*/rh-*/df-*/ck-*/ct-*/pz-*/br- 全部缺失，
+   小游戏样式（此前 mini- 开头的类、rh-、df-、ck-、ct-、pz-、br- 全部缺失，
    弹出的是裸 DOM。这里按档案卷宗风格补齐整套。）
+   注意：注释里不要写「星号+斜杠」，会提前闭合注释、把后面的规则整段吃掉。
    ================================================================ */
 
 /* ---------------- 外壳 ---------------- */
@@ -77,6 +78,18 @@
   font-size: 12px;
   color: #7d6142;
   font-family: var(--font-mono, monospace);
+}
+/* 纸面主题下 .btn ghost 是给黑底设计的，会淡到看不见；这里单独给跳过按钮上墨色 */
+#app .mini-head .mini-skip {
+  color: #6b5a3e;
+  background: rgba(255, 253, 247, .6);
+  border: 1px solid rgba(120, 100, 70, .45);
+  box-shadow: none;
+}
+#app .mini-head .mini-skip:hover {
+  color: var(--seal, #a8322c);
+  border-color: rgba(168, 50, 44, .6);
+  background: rgba(255, 253, 247, .9);
 }
 .mini-skip {
   padding: 6px 14px;
@@ -203,12 +216,15 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 34px;
-  height: 34px;
-  margin: -17px 0 0 -17px;
+  /* 与 .rh-target 同尺寸：收缩到 1 倍时正好套进白环。
+     不要再用 margin 居中——transform 里已经有 translate(-50%,-50%)，会偏半个身位。 */
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 34%, #f0d5a2, #c9a05a 58%, #8a6a34);
-  box-shadow: 0 0 14px rgba(201, 160, 90, .55);
+  /* 空心光圈：收缩到 1 倍时正好套住白环，实心球会把靶环整个挡住 */
+  border: 3px solid rgba(240, 213, 162, .95);
+  background: rgba(240, 213, 162, .08);
+  box-shadow: 0 0 18px rgba(201, 160, 90, .5), inset 0 0 14px rgba(240, 213, 162, .3);
 }
 .rh-target {
   position: absolute;
@@ -218,8 +234,8 @@
   height: 62px;
   margin: -31px 0 0 -31px;
   border-radius: 50%;
-  border: 1.5px solid rgba(240, 213, 162, .75);
-  box-shadow: 0 0 20px rgba(240, 213, 162, .25) inset;
+  border: 2px solid rgba(247, 243, 232, .88);
+  box-shadow: 0 0 18px rgba(247, 243, 232, .28), 0 0 30px rgba(201, 160, 90, .18) inset;
 }
 .rh-spot {
   position: absolute;
@@ -261,6 +277,12 @@
   letter-spacing: .1em;
 }
 .rh-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12px;
+  text-align: center;
+  pointer-events: none;
   font-size: 11.5px;
   color: #8b8070;
   letter-spacing: .06em;

@@ -25,7 +25,7 @@ export function rhythm(env: MiniEnv): void {
   env.onCleanup(() => { void ac?.close(); });
   const now = (): number => (ac ? ac.currentTime : performance.now() / 1000);
 
-  const t0 = now() + 1.2;
+  const t0 = now() + 2.2; // 留出看清目标环的时间
   const notes: { t: number; el: HTMLElement; hit: boolean; judged: boolean }[] = [];
   // 节拍型：大部分正拍，困难加入半拍
   let t = 0;
@@ -111,9 +111,10 @@ export function rhythm(env: MiniEnv): void {
       }
       if (until <= approach) {
         if (!n.el.isConnected) field.append(n.el);
-        const k = 1 + 2.4 * Math.max(0, until / approach);
+        // 1 倍 = 白环大小；从外圈收进来，重合时按下即命中。
+        const k = 1 + 1.6 * Math.max(0, until / approach);
         n.el.style.transform = `translate(-50%,-50%) scale(${k})`;
-        n.el.style.opacity = String(Math.min(1, 1.4 - until / approach));
+        n.el.style.opacity = String(Math.min(1, 1.5 - until / approach));
       }
     }
     const done = notes.filter((n) => n.judged).length;

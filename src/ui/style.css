@@ -105,7 +105,7 @@
   --pad-x: clamp(16px, 2.8vw, 40px);
 
   /* 舞台几何 */
-  --bar: 11vh;
+  --bar: clamp(14px, 4.4vh, 46px);
   --grain-o: 0.05;
   --vig: 0.22;
 

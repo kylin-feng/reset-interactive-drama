@@ -958,21 +958,22 @@
   z-index: 2;
   pointer-events: none;
 }
-.stage-video.has-video { pointer-events: auto; background: #000; }
+.stage-video.has-video { pointer-events: auto; background: rgba(5, 7, 10, .62); }
 .stage-video-el {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* 完整保留 16:9 画面（内嵌字幕/构图不能被裁），左右留黑也比裁掉画幅强 */
+  object-fit: contain;
+  background: #05070a;
   display: block;
 }
 
-/* 没上传视频时的占位条：影院式，挂在画面下方三分之一处，不挡构图主体 */
+/* 没上传视频时的占位条：只在编辑模式显示。正常观影时它属于噪音，不该压在画面上。 */
 .video-waiting {
   position: absolute;
-  left: 50%;
-  bottom: 26%;
-  transform: translateX(-50%);
-  display: flex;
+  right: 26px;
+  bottom: calc(var(--bar, 11vh) + 46px);
+  display: none;
   align-items: center;
   gap: 10px;
   padding: 8px 18px;
@@ -1001,6 +1002,7 @@
   color: #d9cfbc;
   font-family: var(--font-mono, monospace);
 }
+body.edit-mode .video-waiting { display: flex; }
 /* 台词字幕化：黑渐变条 + 白字居中，像剧集字幕 */
 #app .dlg-box {
   background: linear-gradient(180deg, transparent, rgba(4, 6, 10, .88) 38%);
@@ -1057,15 +1059,14 @@
    影视剧字幕层：台词一次一句，居中悬浮在画面下方
    ================================================================ */
 
+/* 字幕住在 .dlg-box（底部渐变条）里，和按钮一起排版：
+   不再各自绝对定位，窗口变矮也不会撞到场次标题。 */
 .subtitle-host {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 170px;
-  z-index: 6;
+  position: static;
   display: flex;
   justify-content: center;
-  padding: 0 6vw;
+  padding: 0;
+  min-height: 0;
   pointer-events: none;
 }
 .subtitle-host .dlg-line {
@@ -1074,12 +1075,11 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  max-width: min(820px, 92vw);
-  padding: 10px 22px 14px;
-  border-radius: 8px;
-  background: rgba(4, 6, 10, .62);
-  -webkit-backdrop-filter: blur(4px);
-  backdrop-filter: blur(4px);
+  max-width: min(920px, 88vw);
+  padding: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   animation: sub-in .3s ease;
 }
 @keyframes sub-in { from { opacity: 0; transform: translateY(8px); } }
@@ -1088,18 +1088,30 @@
   transform: none;
   margin-bottom: 6px;
 }
-.subtitle-host .dlg-name-text {
-  font-size: 11px;
-  letter-spacing: .3em;
-  color: #c9a05a;
-  border-bottom: 1px solid rgba(201, 160, 90, .45);
+/* 基础台词框是 #app .dlg-line（ID 权重），必须同样带 #app 才能盖掉它的
+   渐变底、描边、左侧色条和阴影——否则字幕永远套着一个"文字框"。 */
+#app .subtitle-host .dlg-line {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+#app .subtitle-host .dlg-name-text {
+  font-size: 12px;
+  letter-spacing: .26em;
+  color: #d8b878;
+  border-bottom: 1px solid rgba(201, 160, 90, .4);
   padding: 0 2px 3px;
 }
-.subtitle-host .dlg-text {
-  font-size: 18.5px;
-  line-height: 1.8;
-  color: #f7f2e7;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, .95);
+#app .subtitle-host .dlg-text {
+  /* 电影字幕：跟画面宽度走，不再是小号正文 */
+  font-size: clamp(18px, 1.7vw, 27px);
+  line-height: 1.62;
+  letter-spacing: .02em;
+  color: #fbf7ee;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, .98), 0 0 2px rgba(0, 0, 0, .9);
 }
 .subtitle-host .nar { font-size: 15.5px; color: #d8d2c4; font-style: italic; }
 .subtitle-host .sys {
@@ -1131,7 +1143,18 @@
 .stage-replay-el { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 /* 影视剧：台词不再需要 dlg-box 的占位（退出按钮仍用它），压扁 */
-#app .screen.scene .dlg-box { min-height: 96px; }
+/* 必须 margin-top:auto 钉在画框底部：否则会紧跟场次标题，按钮飘在画面中上部，
+   渐变条也会变成画面顶部的一条硬边黑块。字幕也放在这里面，和按钮上下排列。 */
+#app .screen.scene .dlg-box {
+  min-height: 0;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 34px var(--pad-x) calc(var(--bar, 11vh) * .55 + 10px);
+}
+#app .screen.scene .dlg-box .beat-actions { justify-content: center; }
 
 /* 编辑器：场次视频上传区 */
 #edit-dock .ed-scenevideos { border-color: rgba(201, 160, 90, .55); }
@@ -1316,3 +1339,250 @@
   letter-spacing: .06em;
 }
 .ed-sv-state.on { color: #4f7a3f; font-weight: 600; }
+
+/* ================================================================
+   标题页：左侧导航 / 中间存档 / 右侧大图详情（参考布局，深色胶片版）
+   ================================================================ */
+
+/* 旧规则 #app .title-screen 是 flex 且权重更高，这里必须带 #app 覆盖 */
+#app .title-screen {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  flex: none;
+  align-items: stretch;
+  justify-content: normal;
+  display: grid;
+  grid-template-columns: 220px 372px minmax(420px, 1fr);
+  gap: 20px;
+  padding: 24px 28px;
+  background: #04060a;
+  text-align: left;
+  overflow: hidden;
+}
+.ts-bg {
+  position: absolute;
+  inset: -6%;
+  background: center/cover no-repeat;
+  filter: blur(18px) brightness(.26) saturate(.85);
+  transform: scale(1.06);
+}
+.title-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 68% 28%, rgba(6, 9, 14, .18), rgba(4, 6, 10, .9) 72%);
+}
+.title-screen > *:not(.ts-bg) { position: relative; z-index: 1; }
+
+/* 左：导航 */
+.ts-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 12px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, .58);
+  border: 1px solid rgba(255, 255, 255, .07);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.ts-brand { display: flex; flex-direction: column; gap: 5px; padding: 4px 8px 18px; }
+.ts-brand b { font-size: 21px; letter-spacing: .06em; color: #f4efe4; }
+.ts-brand small { font-size: 10.5px; letter-spacing: .18em; color: #8a7a5c; }
+.ts-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #cfc8b8;
+  font-size: 13.5px;
+  letter-spacing: .06em;
+  text-align: left;
+  cursor: pointer;
+  transition: background .18s, border-color .18s, color .18s;
+}
+.ts-nav:hover { background: rgba(255, 255, 255, .06); color: #f6f0e3; }
+.ts-nav.primary {
+  background: linear-gradient(180deg, rgba(201, 160, 90, .22), rgba(201, 160, 90, .08));
+  border-color: rgba(201, 160, 90, .45);
+  color: #f7efe0;
+}
+.ts-nav-ico { width: 18px; text-align: center; color: #c9a05a; }
+.ts-nav-label { flex: 1; }
+.ts-nav small { font-size: 10.5px; color: #9a8d76; }
+
+/* 中：存档列表 */
+.ts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 22px 20px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, .5);
+  border: 1px solid rgba(255, 255, 255, .07);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.ts-list-head { display: flex; align-items: baseline; justify-content: space-between; }
+.ts-list-head h2 { margin: 0; font-size: 15px; letter-spacing: .18em; color: #efe8da; }
+.ts-list-head span { font-size: 10.5px; letter-spacing: .12em; color: #8b8070; }
+.ts-save {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid rgba(255, 255, 255, .07);
+  color: #e9e2d4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .18s, background .18s;
+}
+.ts-save:hover { border-color: rgba(201, 160, 90, .45); background: rgba(255, 255, 255, .06); }
+.ts-save.primary {
+  background: linear-gradient(90deg, rgba(30, 44, 66, .9), rgba(14, 20, 30, .85));
+  border-color: rgba(120, 150, 190, .35);
+}
+.ts-thumb { width: 84px; height: 56px; flex: none; border-radius: 8px; background: center/cover no-repeat; filter: saturate(.9); }
+.ts-save-body { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.ts-save-body b { font-size: 14.5px; letter-spacing: .06em; font-weight: 600; }
+.ts-save-body small { font-size: 11px; color: #9d9382; letter-spacing: .04em; }
+.ts-save-go { color: #c9a05a; font-size: 12px; }
+.ts-note {
+  margin-top: auto;
+  padding: 12px;
+  border: 1px dashed rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: #7f7768;
+  text-align: center;
+}
+
+/* 右：大图 + 详情 */
+.ts-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: rgba(8, 11, 16, .5);
+  border: 1px solid rgba(255, 255, 255, .07);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+.ts-art {
+  position: relative;
+  flex: 1;
+  min-height: 160px;
+  border-radius: 10px;
+  background: #0a0d12 center/cover no-repeat;
+  overflow: hidden;
+}
+.ts-art-media { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ts-facts { margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.ts-fact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  font-size: 12.5px;
+  color: #a99f8d;
+}
+.ts-fact b { width: 74px; flex: none; font-weight: 400; font-size: 11.5px; letter-spacing: .08em; color: #8e8472; }
+.ts-fact-v { color: #e9e2d4; letter-spacing: .04em; }
+.ts-fact-ico { width: 16px; flex: none; text-align: center; color: #c9a05a; }
+.ts-fact.bar .ts-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.ts-fact.bar .ts-bar i { display: block; height: 100%; background: linear-gradient(90deg, #7d9cc0, #c9a05a); }
+.ts-fact.bar em { font-style: normal; font-size: 12px; color: #e9e2d4; }
+.ts-cta {
+  margin-top: auto;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(201, 160, 90, .5);
+  background: linear-gradient(180deg, #f0d5a2, #d9b273);
+  color: #0d1015;
+  font-size: 15px;
+  letter-spacing: .12em;
+  cursor: pointer;
+  transition: filter .18s, transform .18s;
+}
+.ts-cta:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+@media (max-width: 1100px) {
+  #app .title-screen {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-auto-rows: min-content;
+    overflow-y: auto;
+  }
+  .ts-rail { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .ts-brand { padding: 4px 10px; }
+  .ts-art { flex: none; height: 220px; }
+}
+
+/* ================================================================
+   结局页：台词改成无框字幕流（原来每句都是一条全宽黑条，盖住画面）
+   ================================================================ */
+
+#app .ending-body {
+  position: relative;
+  z-index: 12; /* 压在 grade/vignette 之上，否则整块字幕被调色层压暗 */
+  display: flex;
+  margin-top: calc(var(--bar, 11vh) + 76px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* 软性暗场：给浅色台词垫一层看不见边的暗晕，避免和浅墙撞色 */
+#app .ending-body::before {
+  content: '';
+  position: absolute;
+  inset: -150px 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(3, 5, 9, 0) 0%, rgba(3, 5, 9, .68) 40%, rgba(3, 5, 9, .68) 62%, rgba(3, 5, 9, 0) 100%);
+}
+#app .ending-body .beat-log {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 4px 7vw 28px;
+}
+#app .ending-body .dlg-line {
+  max-width: 900px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  text-align: center;
+}
+#app .ending-body .dlg-name { justify-content: center; margin-bottom: 2px; }
+#app .ending-body .dlg-name-text {
+  font-size: 11px;
+  letter-spacing: .22em;
+  color: #e3c083;
+  border-bottom: 0;
+  padding: 0;
+}
+#app .ending-body .dlg-text {
+  font-size: clamp(15px, 1.35vw, 20px);
+  line-height: 1.68;
+  color: #fff6e6;
+  text-shadow: 0 2px 10px #000, 0 0 26px rgba(0, 0, 0, .9);
+}
+#app .ending-body .nar .dlg-text { font-style: italic; color: #f2e9d9; font-weight: 500; }
+#app .ending-body .sys .dlg-text { font-size: 13px; color: #ded6c6; font-family: var(--font-mono, monospace); }
+#app .ending-body .ending-card { margin-top: 14px; }

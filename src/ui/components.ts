@@ -492,7 +492,7 @@ html, body { background: var(--ink-950); color: var(--text); }
 
 /* ---------- 舞台分层 ---------- */
 .stage, .screen.scene {
-  --bar: 11vh; --grain-o: .05; --vig: .22;
+  --bar: clamp(14px, 4.4vh, 46px); --grain-o: .05; --vig: .22;
   position: relative; overflow: hidden; background: var(--ink-950); isolation: isolate;
 }
 .stage::after, .screen.scene::after { display: none !important; }
