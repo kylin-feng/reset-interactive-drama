@@ -46,6 +46,12 @@ import standWang from '../assets/stand/wang.webp';
 import standXulan from '../assets/stand/xulan.webp';
 import aiOnline from '../assets/stand/ai_online.webp';
 import aiDark from '../assets/stand/ai_dark.webp';
+import genS01 from '../assets/cg/gen_s01_chenmo.webp';
+import genS02 from '../assets/cg/gen_s02_lihang.webp';
+import genG01 from '../assets/cg/gen_g01_gate.webp';
+import genS05 from '../assets/cg/gen_s05_xulan.webp';
+import genS08 from '../assets/cg/gen_s08_ai.webp';
+import genS11 from '../assets/cg/gen_s11_meeting.webp';
 
 export interface Ctx {
   act(action: PureAction): boolean;
@@ -91,7 +97,7 @@ const STAGE: Record<string, StageSpec> = {
     reflection: true,
     cast: ['chenmo', 'wang', 'ai'], ambience: 'backstage',
     chapter: { no: 'ROUND 01', title: '第一轮', sub: '23:59 · 预演后台' },
-    cgId: ['s01', 'ev_s01_seam'],
+    cgId: ['s01', 'ev_s01_seam', 'gen_s01'],
   },
   S02: {
     bg: bgS02, bgPos: '50% 52%', grade: 's02', fx: 'panr',
@@ -99,7 +105,7 @@ const STAGE: Record<string, StageSpec> = {
     veil: 'linear-gradient(180deg, rgba(58,42,24,.12), rgba(20,14,8,.16))',
     lamp: 'radial-gradient(circle at 62% 34%, rgba(226,185,138,.16), transparent 46%)',
     cast: ['chenmo', 'lihang'], ambience: 'room',
-    cgId: ['s02'],
+    cgId: ['s02', 'gen_s02'],
   },
   D01: {
     bg: bgS02, bgPos: '44% 62%', grade: 's02', fx: 'static',
@@ -138,7 +144,7 @@ const STAGE: Record<string, StageSpec> = {
     cutin: { src: cutShock, cap: 'V03 · 出库台 · 18:42' }, cutinOnVideo: true,
     cast: ['chenmo', 'xulan', 'lihang'], ambience: 'backstage',
     chapter: { no: 'ROUND 02', title: '第二轮', sub: '18:42 · 出库台' },
-    cgId: ['s05', 'ev_s05_btag'],
+    cgId: ['s05', 'ev_s05_btag', 'gen_s05'],
   },
   S06A: {
     bg: bgS05, bgPos: '46% 50%', grade: 's06a', fx: 'static',
@@ -170,14 +176,14 @@ const STAGE: Record<string, StageSpec> = {
     hud: ['23:58 · 材料已保存', '实际状态：未进入复盘议程'], grain: .08, vig: .30,
     veil: 'linear-gradient(180deg, rgba(5,10,13,.2), rgba(3,6,8,.8))',
     lamp: 'radial-gradient(circle at 30% 40%, rgba(159,216,224,.16), transparent 34%)',
-    cast: ['chenmo', 'ai'], ambience: 'night', cgId: ['print_room'],
+    cast: ['chenmo', 'ai'], ambience: 'night', cgId: ['print_room', 'gen_s08'],
   },
   S09: {
     bg: bgPrint, bgPos: '0% 62%', bgSize: '195% auto', grade: 's09', fx: 'flicker',
     hud: ['23:59 · 归档窗口关闭', '当前实例：在线'], hudTone: 'red', grain: .09, vig: .35,
     veil: 'linear-gradient(180deg, rgba(2,4,5,.7), rgba(2,4,5,.86))',
     lamp: 'radial-gradient(circle at 76% 46%, rgba(201,80,63,.3), transparent 30%)',
-    cast: ['chenmo', 'ai'], ambience: 'night', cgId: ['print_room'],
+    cast: ['chenmo', 'ai'], ambience: 'night', cgId: ['print_room', 'gen_s08'],
   },
   G02: {
     bg: bgCorridor, bgPos: '50% 52%', grade: 's10', fx: 'panr',
@@ -203,12 +209,12 @@ const STAGE: Record<string, StageSpec> = {
     hud: ['23:35 · 复盘会议室', '核对材料：三栏 + 条件第四栏'], grain: .04, vig: 0,
     veil: 'linear-gradient(180deg, rgba(6,10,13,.16), rgba(6,10,13,.3))',
     lamp: 'radial-gradient(circle at 50% 58%, rgba(226,185,138,.12), transparent 32%)',
-    reflection: true, cast: ['chenmo', 'wang'], ambience: 'room', cgId: ['s11'],
+    reflection: true, cast: ['chenmo', 'wang'], ambience: 'room', cgId: ['s11', 'gen_s11'],
   },
   D03: {
     bg: bgS11, bgPos: '50% 50%', grade: 's11', fx: 'static',
     hud: ['最终决定 · 23:59', '选择即进入结局'], grain: .04, vig: 0,
-    reflection: true, cast: ['chenmo', 'wang'], ambience: 'room', cgId: ['s11'],
+    reflection: true, cast: ['chenmo', 'wang'], ambience: 'room', cgId: ['s11', 'gen_s11'],
   },
   S12: {
     bg: bgLedger, bgPos: 'center', grade: 's12', fx: 'static',
@@ -407,6 +413,12 @@ const CG_ITEMS: CgItem[] = [
   { id: 'end_b', src: endB, name: 'E_B · 逃离公司', tag: 'END' },
   { id: 'end_c', src: endC, name: 'E_C · 记录重新打开', tag: 'END' },
   { id: 'end_d', src: endD, name: 'E_D · 真正的重启', tag: 'END' },
+  { id: 'gen_s01', src: genS01, name: '后台 · 陈默', tag: 'S01' },
+  { id: 'gen_s02', src: genS02, name: '版房 · 李航', tag: 'S02' },
+  { id: 'gen_g01', src: genG01, name: '出口 · 王经理与陈默', tag: 'G01' },
+  { id: 'gen_s05', src: genS05, name: '出库台 · 许岚', tag: 'S05' },
+  { id: 'gen_s08', src: genS08, name: '归档助手 · 夜间终端', tag: 'S08' },
+  { id: 'gen_s11', src: genS11, name: '复盘会议室 · 王经理', tag: 'S11' },
 ];
 
 const CG_KEY = 'reset:cg-unlocked-v1';
