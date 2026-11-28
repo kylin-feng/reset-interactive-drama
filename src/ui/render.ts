@@ -6,7 +6,6 @@ import { EVIDENCE_INFO, R1_DEALS, R2_DEALS } from '../engine/deals';
 import { aiEndpoint, legalDealsFor, negotiate, visibleRecordsFor, type AiContext } from '../engine/ai';
 import { checkE, checkF } from '../engine/hidden';
 import { MINI_AT_PHASE, runClock, runMini } from '../minigames';
-import { C } from '../config/gameConfig';
 import { isVideo, mediaNode, mediaUrl } from '../config/media';
 import { CHARACTERS, type CharId } from '../script/characters';
 import { T } from '../script/text';
@@ -1222,72 +1221,55 @@ function s09Chat(host: HTMLElement, s: GameState): void {
 
 function d01Screen(s: GameState, ctx: Ctx): HTMLElement {
   void s;
-  const card = (w2: Withdrawal, title: string, desc: string, exec: string[]): HTMLElement => {
-    const node = el('div', { class: 'choice-card' },
-      el('h3', {}, title), el('p', {}, desc),
-      el('ul', {}, ...exec.map((x) => el('li', {}, x))),
-      el('button', { class: 'btn primary', onclick: () => { if (ctx.act({ type: 'CHOOSE_WITHDRAWAL', w: w2 })) ctx.rerender(); } }, `选择：${title}`));
-    return node;
-  };
+  // 影视选择卡版
+  const ch = (w2: Withdrawal, title: string, sub: string): HTMLElement => el('button', {
+    class: 'drama-choice',
+    onclick: () => { if (ctx.act({ type: 'CHOOSE_WITHDRAWAL', w: w2 })) ctx.rerender(); },
+  },
+  el('span', { class: 'dc-tag' }, w2 === 'SOLO' ? '独自处理' : '联名处理'),
+  el('span', { class: 'dc-title' }, title),
+  el('span', { class: 'dc-sub' }, sub));
   return stageShell(sceneFor('S02', s), el('div', { class: 'screen choice-screen' },
-    el('h2', { class: 'screen-title' }, 'D01 · 撤页方式（必须选择）'),
-    el('div', { class: 'choice-row' },
-      card('SOLO', '先撤回，之后解释', '阻止错署名发送；李航现有竞聘附件同时失效。', ['页面撤回，竞聘附件显示失效', '陈默展示位暂留', '李航会追问使用时间']),
-      card('JOINT', '叫李航一起核对，共同撤回', '实名登记双方异议；自己的展示机会面临风险。', ['李航先保存原设计登记', '双方署名异议登记', '经理撤下陈默展示牌']))), 'D01');
+    el('h2', { class: 'screen-title' }, 'D01 · 撤页方式（必须选择）')), 'D01',
+  el('div', { class: 'hotspot-layer' },
+    el('div', { class: 'drama-choices' },
+      ch('SOLO', '先撤回，之后解释', '阻止错署名发送 · 李航现有竞聘附件同时失效'),
+      ch('JOINT', '叫李航一起核对，共同撤回', '实名登记双方异议 · 自己的展示机会面临风险')),
+    el('div', { class: 'drama-choices-hint' }, '选择')));
 }
 
 function gateScreen(s: GameState, ctx: Ctx, round: 1 | 2): HTMLElement {
   const key = round === 1 ? 'G01' : 'G02';
   const aAvailable = s.offer === 'AVAILABLE';
-  const hs = C().hotspots ?? {};
 
-  // 圆形文字热点：位置来自 gameConfig.hotspots，和背景图上的视觉焦点对齐。
-  const spot = (xy: { x: number; y: number } | undefined, label: string, action: PureAction, disabled: boolean, hint: string): HTMLElement | null => {
-    if (!xy) return null;
-    const btn = el('button', {
-      class: `hotspot${disabled ? ' disabled' : ''}`,
-      style: `left:${xy.x}%;top:${xy.y}%`,
-      title: hint,
-      onclick: () => { if (!disabled && ctx.act(action)) ctx.rerender(); },
+  // 影视选择卡：全屏画面 + 底部半透明磨砂卡片（对齐用户给的参考样式）。
+  const card = (tag: string, title: string, sub: string, action: PureAction, off = false): HTMLElement => {
+    const c = el('button', {
+      class: `drama-choice${off ? ' off' : ''}`,
+      onclick: () => { if (!off && ctx.act(action)) ctx.rerender(); },
     },
-    el('span', { class: 'ring' }),
-    el('span', { class: 'cap' }, label, el('small', {}, hint)));
-    if (disabled) (btn as HTMLButtonElement).disabled = true;
-    return btn;
+    el('span', { class: 'dc-tag' }, tag),
+    el('span', { class: 'dc-title' }, title),
+    el('span', { class: `dc-sub${off ? ' warn' : ''}` }, sub));
+    if (off) (c as HTMLButtonElement).disabled = true;
+    return c;
   };
 
-  const spots = [
-    spot(hs['G.A'], '签字换转正', { type: 'CHOOSE_ENDING', ending: 'A' }, !aAvailable,
-      aAvailable ? '接受归责换取转正（0 次重启）' : `不可用：转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`),
-    spot(hs['G.B'], '刷卡离开', { type: 'CHOOSE_ENDING', ending: 'B' }, false, '放弃本次职业机会离场'),
-    spot(hs['G.R'], round === 1 ? '查看重启方案' : '查看重开方案', { type: 'OPEN_RESET', which: round }, false,
-      round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价'),
-  ].filter(Boolean) as HTMLElement[];
-
-  const overlay = spots.length ? el('div', { class: 'hotspot-layer' }, ...spots) : null;
-
-  // 没有配置热点时退回原来的按钮列表，保证任何配置下都能通关。
-  const fallback: HTMLElement[] = [];
-  if (!overlay) {
-    const A = (label: string, action: PureAction, cls = 'btn'): void => {
-      fallback.push(el('button', { class: cls, onclick: () => { if (ctx.act(action)) ctx.rerender(); } }, label));
-    };
-    A('【签字换转正】E_A', { type: 'CHOOSE_ENDING', ending: 'A' }, `btn ${aAvailable ? '' : 'disabled'}`);
-    fallback.push(el('span', { class: 'hint' }, aAvailable ? '接受归责换取转正（0 次重启）' : `不可用：转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`));
-    A('【刷卡离开】E_B', { type: 'CHOOSE_ENDING', ending: 'B' });
-    fallback.push(el('span', { class: 'hint' }, '放弃本次职业机会离场'));
-    A(round === 1 ? '【查看重启方案】R01' : '【查看重开方案】R02', { type: 'OPEN_RESET', which: round }, 'btn hot');
-    fallback.push(el('span', { class: 'hint' }, round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价'));
-  }
+  const choices = el('div', { class: 'drama-choices' },
+    card('E_A', '签字换转正', aAvailable ? '接受归责换取转正 · 0 次重启' : `不可用 · 转正承诺已${s.offer === 'WITHDRAWN' ? '撤回' : '失效'}`,
+      { type: 'CHOOSE_ENDING', ending: 'A' }, !aAvailable),
+    card('E_B', '刷卡离开', '放弃本次职业机会离场', { type: 'CHOOSE_ENDING', ending: 'B' }),
+    card(round === 1 ? 'R01' : 'R02', round === 1 ? '查看重启方案' : '查看重开方案',
+      round === 1 ? '未确认不扣代价' : '两种重开方式都要付代价', { type: 'OPEN_RESET', which: round }));
 
   const head = round === 2
     ? G02_MANAGER_OFFER.filter((b) => b.k === 'line' || b.k === 'nar')
         .map((b) => (b.k === 'line' ? dialogueLine(b.who, b.text) : narration(b.text)))
     : [];
-  return stageShell(sceneFor(round === 1 ? 'S04' : 'S09', s), el('div', { class: `screen choice-screen${overlay ? ' has-hotspots' : ''}` },
+  return stageShell(sceneFor(round === 1 ? 'S04' : 'S09', s), el('div', { class: 'screen choice-screen' },
     el('h2', { class: 'screen-title' }, `G0${round} · ${round === 1 ? '第一轮出口' : '第二次选择 · 23:59'}`),
-    ...head,
-    el('div', { class: 'gate-grid' }, ...fallback)), key, overlay ?? undefined);
+    ...head), key,
+  el('div', { class: 'hotspot-layer' }, choices, el('div', { class: 'drama-choices-hint' }, '选择')));
 }
 
 function s07Screen(s: GameState, ctx: Ctx): HTMLElement {
@@ -1302,40 +1284,52 @@ function s07Screen(s: GameState, ctx: Ctx): HTMLElement {
     options.splice(4, 0, { label: '先处理案子', text: '先处理案子。' });
   }
   return stageShell(sceneFor('S06', s), el('div', { class: 'screen choice-screen' },
-    el('h2', { class: 'screen-title' }, 'S07 · 人物反馈（可选）'),
-    el('p', { class: 'dim' }, '记录原话与标签。李航的合作权限不因一句道歉恢复；不推断爱情。'),
-    el('div', { class: 'gate-grid' },
+    el('h2', { class: 'screen-title' }, 'S07 · 人物反馈（可选）')), undefined,
+  el('div', { class: 'hotspot-layer' },
+    el('div', { class: 'drama-choices' },
       ...options.map((o) => el('button', {
-        class: 'btn',
+        class: 'drama-choice',
         onclick: () => {
           if (ctx.act({ type: 'RECORD_RELATIONSHIP', label: o.label, text: o.text }))
             if (ctx.act({ type: 'ADVANCE_PHASE', to: 'S08' })) ctx.rerender();
         },
-      }, `【${o.label}】${o.text || '（不表达）'}`)))), 'S07');
+      },
+      el('span', { class: 'dc-title' }, o.label),
+      el('span', { class: 'dc-sub' }, o.text || '（不表达）')))),
+    el('div', { class: 'drama-choices-hint' }, '此刻想对李航说')));
 }
 
 function d03Screen(s: GameState, ctx: Ctx): HTMLElement {
   const aOk = s.offer === 'AVAILABLE';
-  const btn = (label: string, action: PureAction, ok: boolean, hint: string): HTMLElement[] => [
-    el('button', { class: `btn big ${ok ? '' : 'disabled'}`, onclick: () => { if (ok && ctx.act(action)) ctx.rerender(); } }, label),
-    el('span', { class: 'hint' }, ok ? hint : `不可选 · ${hint}`),
-  ];
-  // 隐藏结局：可用性与引擎用同一套判断，未达成时把差的条件直接摊开。
-  const hiddenBtn = (key: 'E' | 'F', label: string, okHint: string): HTMLElement[] => {
+  // 影视选择卡版：六张卡自动两行三列
+  const ch = (tag: string, title: string, sub: string, action: PureAction, off = false): HTMLElement => {
+    const c = el('button', {
+      class: `drama-choice${off ? ' off' : ''}`,
+      onclick: () => { if (!off && ctx.act(action)) ctx.rerender(); },
+    },
+    el('span', { class: 'dc-tag' }, tag),
+    el('span', { class: 'dc-title' }, title),
+    el('span', { class: `dc-sub${off ? ' warn' : ''}` }, sub));
+    if (off) (c as HTMLButtonElement).disabled = true;
+    return c;
+  };
+  const hiddenCh = (key: 'E' | 'F', title: string, okHint: string): HTMLElement => {
     const chk = key === 'E' ? checkE(s) : checkF(s);
     const missing = chk.reqs.filter((r) => !r.met).map((r) => r.text);
-    return btn(label, { type: 'CHOOSE_ENDING', ending: key }, chk.ok, chk.ok ? okHint : `还差：${missing.join('；')}`);
+    return ch(`E_${key}`, title, chk.ok ? okHint : `还差：${missing.join('；')}`,
+      { type: 'CHOOSE_ENDING', ending: key }, !chk.ok);
   };
   return stageShell(sceneFor('S11', s), el('div', { class: 'screen choice-screen' },
-    el('h2', { class: 'screen-title' }, 'D03 · 最终决定'),
-    el('p', { class: 'hint' }, '结局 E / F 为隐藏结局，需满足条件后才会解锁'),
-    el('div', { class: 'gate-grid' },
-      ...btn('E_A【签字接受归责，换转正】', { type: 'CHOOSE_ENDING', ending: 'A' }, aOk, aOk ? '签署即接受本次归责' : '转正交换承诺已失效（R2_SELF 撤回，不可恢复）'),
-      ...btn('E_B【离开，暂不提交个人异议】', { type: 'CHOOSE_ENDING', ending: 'B' }, true, '已保存材料、重开申请、异常日志均不撤回'),
-      ...btn('E_C【发送现有记录与核查申请】', { type: 'CHOOSE_ENDING', ending: 'C' }, true, '项目核查提交；个人责任单尚待确认'),
-      ...btn('E_D【签自己的完整陈述，取纸质回执】', { type: 'CHOOSE_ENDING', ending: 'D' }, true, '登记个人异议；暂停自动归责'),
-      ...hiddenBtn('E', 'E_E【联名重启 · 两个人一起署名】', '联名提交项目核查与个人异议；转正承诺随之撤回'),
-      ...hiddenBtn('F', 'E_F【拒绝第三次重启 · 原样存档】', '不再重来；归档助手会话完整保留'))), 'D03');
+    el('h2', { class: 'screen-title' }, 'D03 · 最终决定')), 'D03',
+  el('div', { class: 'hotspot-layer' },
+    el('div', { class: 'drama-choices d03' },
+      ch('E_A', '签字接受归责，换转正', aOk ? '签署即接受本次归责' : '转正交换承诺已失效（R2_SELF 撤回，不可恢复）', { type: 'CHOOSE_ENDING', ending: 'A' }, !aOk),
+      ch('E_B', '离开，暂不提交个人异议', '已保存材料、重开申请、异常日志均不撤回', { type: 'CHOOSE_ENDING', ending: 'B' }),
+      ch('E_C', '发送现有记录与核查申请', '项目核查提交 · 个人责任单尚待确认', { type: 'CHOOSE_ENDING', ending: 'C' }),
+      ch('E_D', '签自己的完整陈述，取回执', '登记个人异议 · 暂停自动归责', { type: 'CHOOSE_ENDING', ending: 'D' }),
+      hiddenCh('E', '联名重启 · 两个人一起署名', '联名提交项目核查与个人异议 · 转正承诺随之撤回'),
+      hiddenCh('F', '拒绝第三次重启 · 原样存档', '不再重来 · 归档助手会话完整保留')),
+    el('div', { class: 'drama-choices-hint' }, '最终决定')));
 }
 
 function stageShell(scene: SceneDef, content: HTMLElement, key?: string, overlay?: HTMLElement): HTMLElement {
