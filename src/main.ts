@@ -4,6 +4,7 @@
 import './ui/style.css';
 import './ui/style-dossier.css';
 import './ui/style-minigames.css';
+import './ui/style-intro.css';
 import { createGame } from './engine/reducer';
 import { loadSave, run } from './engine/session';
 import type { Action, GameState } from './engine/types';
@@ -15,6 +16,7 @@ import { installEditor } from './ui/editor';
 import { installAssets } from './ui/assets';
 import { initMedia } from './config/media';
 import { track } from './ui/progress';
+import { showIntro } from './ui/intro';
 import { audio } from './ui/audio';
 
 installStageStyles();
@@ -68,7 +70,11 @@ function render(): void {
 // 先读取本机素材替换（IndexedDB），再渲染首屏，避免第一帧闪回默认图。
 void initMedia()
   .catch(() => undefined)
-  .finally(() => render());
+  .finally(() => {
+    render();
+    // 首次打开先放片头；播完/跳过后淡出（标题已在下面渲染好）。
+    showIntro();
+  });
 
 // 首次手势后初始化 WebAudio；模块自身也会监听，这里主动调用一次保证确定性。
 document.addEventListener('pointerdown', () => audio.init(), { capture: true, once: true });

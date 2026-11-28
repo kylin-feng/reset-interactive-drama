@@ -7,6 +7,7 @@
 
 import { mediaStore, type MediaRecord } from './store';
 import externalMediaRaw from '../data/media.json';
+import openingDefault from '../assets/intro/opening.mp4?url';
 
 // 颗粒/漏光纹理只由 CSS 使用，不生成素材槽位；排除掉以免白占包体。
 const files = import.meta.glob(
@@ -51,6 +52,7 @@ const LABELS: Record<string, string> = {
   'cine/chenmo_shock': '陈默 · 震惊', 'cine/chenmo_resolve': '陈默 · 下定决心',
   'video/V01': 'V01 · 23:59 后台回放', 'video/V02': 'V02 回放', 'video/V03': 'V03 · 出库台回放', 'video/V04': 'V04 回放',
   'ui/title_video': '标题页背景视频（可选）', 'ending/E': '结局 E · 联名重启', 'ending/F': '结局 F · 第三次重启',
+  'video/opening': '开场视频（片头）', 'ui/opening_poster': '开场海报（未播放时）',
 };
 
 const NAMES: Record<string, string> = {
@@ -87,6 +89,8 @@ export const SLOTS: Slot[] = (() => {
     const fallback = fb ? out.find((x) => x.key === fb)?.defaultUrl ?? undefined : undefined;
     out.push({ key, group: groupOf(key), label: labelFor(key), defaultUrl: null, fallback });
   }
+  // 片头有自带默认视频（构建时内联成 data URI，单文件也能播）。
+  out.push({ key: 'video/opening', group: groupOf('video/opening'), label: labelFor('video/opening'), defaultUrl: openingDefault });
   const order = GROUPS.map((g) => g[1]);
   out.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || a.key.localeCompare(b.key));
   return out;

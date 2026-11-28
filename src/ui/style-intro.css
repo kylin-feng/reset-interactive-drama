@@ -1,0 +1,153 @@
+/* ================================================================
+   开场放映：黑场 → 海报 → 播放片头 → 淡出标题
+   ================================================================ */
+
+body.intro-lock { overflow: hidden; }
+
+.intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: #05070a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: intro-in .5s ease;
+  transition: opacity .6s ease;
+}
+.intro-overlay.out { opacity: 0; pointer-events: none; }
+@keyframes intro-in { from { opacity: 0; } }
+
+.intro-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #05070a;
+  display: block;
+}
+
+/* 海报层：未播放时覆盖在视频上 */
+.intro-poster {
+  position: absolute;
+  inset: 0;
+  background: #0a0d12 center/cover no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity .55s ease;
+}
+.intro-poster.gone { opacity: 0; pointer-events: none; }
+.intro-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(0, 0, 0, .18) 0%, rgba(0, 0, 0, .62) 62%, rgba(0, 0, 0, .88) 100%),
+    linear-gradient(180deg, rgba(4, 6, 10, .5), rgba(4, 6, 10, .2) 40%, rgba(4, 6, 10, .85));
+}
+
+.intro-plate {
+  position: relative;
+  text-align: center;
+  padding: 30px 46px;
+  max-width: min(680px, 92vw);
+}
+.intro-case {
+  font-size: 11px;
+  letter-spacing: .34em;
+  color: #c9a05a;
+  margin-bottom: 16px;
+}
+.intro-title {
+  margin: 0;
+  font-size: clamp(34px, 6.4vw, 68px);
+  letter-spacing: .1em;
+  color: #f7f2e7;
+  text-shadow: 0 3px 26px rgba(0, 0, 0, .85);
+}
+.intro-sub {
+  margin-top: 12px;
+  font-size: 13.5px;
+  letter-spacing: .22em;
+  color: #cfc7b6;
+}
+.intro-actions {
+  margin-top: 30px;
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  align-items: center;
+}
+.intro-play {
+  padding: 13px 34px;
+  font-size: 15px;
+  letter-spacing: .14em;
+  color: #0d1015;
+  background: linear-gradient(180deg, #f0d5a2, #d9b273);
+  border: 1px solid #f0d5a2;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .5);
+  transition: transform .18s, box-shadow .18s;
+}
+.intro-play:hover { transform: translateY(-2px); box-shadow: 0 16px 40px rgba(0, 0, 0, .6); }
+.intro-skip {
+  padding: 13px 24px;
+  font-size: 13px;
+  letter-spacing: .12em;
+  color: #d9d2c4;
+  background: rgba(10, 13, 18, .55);
+  border: 1px solid rgba(200, 190, 172, .3);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.intro-skip:hover { border-color: rgba(226, 185, 138, .7); color: #f3e7d4; }
+.intro-tip {
+  margin-top: 16px;
+  font-size: 11px;
+  letter-spacing: .18em;
+  color: #8d8474;
+}
+
+/* 播放条：播放后才出现 */
+.intro-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 22px 18px;
+  background: linear-gradient(180deg, rgba(4, 6, 10, 0), rgba(4, 6, 10, .82));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .4s ease;
+}
+.intro-bar.on { opacity: 1; pointer-events: auto; }
+.intro-time {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: #cfc7b6;
+  min-width: 44px;
+}
+.intro-track {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  overflow: hidden;
+}
+.intro-track b {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c9a05a, #f0d5a2);
+  transition: width .25s linear;
+}
+.intro-skip-top { padding: 8px 16px; font-size: 12px; }
+
+@media (max-width: 720px) {
+  .intro-plate { padding: 22px 18px; }
+  .intro-actions { flex-direction: column; gap: 10px; }
+  .intro-play, .intro-skip { width: 100%; }
+}

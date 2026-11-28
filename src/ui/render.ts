@@ -12,6 +12,7 @@ import { T } from '../script/text';
 import { G02_MANAGER_OFFER, sceneFor, type Beat, type SceneDef } from '../script/scenes';
 import { ENDING_KEYS, ENDINGS, evidenceRows, ledgerRows, ledgerSummary } from '../script/endings';
 import { progress } from './progress';
+import { showIntro } from './intro';
 import {
   clear, dialogueLine, el, motionReduced, narration, openHistory, openSettings,
   pushHistory, resetTransition, sysLine, toast, typingDelay,
@@ -610,7 +611,11 @@ function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
           el('button', {
             class: 'menu-item',
             onclick: () => openArchive(s),
-          }, '结局与 CG', el('small', {}, `${progress().endings.length}/${ENDING_KEYS.length}`))),
+          }, '结局与 CG', el('small', {}, `${progress().endings.length}/${ENDING_KEYS.length}`)),
+          el('button', {
+            class: 'menu-item',
+            onclick: () => showIntro({ force: true }),
+          }, '重看开场', el('small', {}, '片头 35s'))),
         el('div', { style: 'padding:0 22px 22px;display:flex;align-items:center;gap:12px' },
           el('span', { class: 'seal' }, '机密 · 待签批'),
           el('span', { style: 'font-size:11px;letter-spacing:.16em;color:#7d6142' }, '仅限内部传阅'))),
