@@ -945,3 +945,109 @@
 .archive-body .ed-card { min-height: 320px; }
 .archive-body .ed-card .ed-body { flex: 1; }
 .archive-body .ed-card .ed-body p { line-height: 1.65; }
+
+/* ================================================================
+   互动剧：正片视频层 + 占位 + 台词字幕化
+   ================================================================ */
+
+/* 场次视频层：铺满舞台，盖在静帧之上 */
+.stage-video {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.stage-video.has-video { pointer-events: auto; background: #000; }
+.stage-video-el {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 没上传视频时的占位条：影院式，挂在画面下方三分之一处，不挡构图主体 */
+.video-waiting {
+  position: absolute;
+  left: 50%;
+  bottom: 26%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, .78);
+  border: 1px dashed rgba(201, 160, 90, .55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  white-space: nowrap;
+}
+.vw-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(240, 213, 162, .8);
+  color: #f0d5a2;
+  font-size: 10px;
+  padding-left: 2px;
+}
+.vw-text {
+  font-size: 12px;
+  letter-spacing: .1em;
+  color: #d9cfbc;
+  font-family: var(--font-mono, monospace);
+}
+/* 台词字幕化：黑渐变条 + 白字居中，像剧集字幕 */
+#app .dlg-box {
+  background: linear-gradient(180deg, transparent, rgba(4, 6, 10, .88) 38%);
+  border-top: 0;
+  padding-top: 26px;
+  min-height: 148px;
+  justify-content: center;
+}
+#app .dlg-line { justify-content: center; text-align: center; }
+#app .dlg-line .dlg-name {
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+#app .dlg-line .dlg-text {
+  max-width: min(760px, 86vw);
+  font-size: 17px;
+  line-height: 1.85;
+  color: #f5efe3;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .9);
+}
+/* 对白记录弱化成半透明，给视频让位 */
+#app .beat-log { opacity: .92; }
+#app .scene-body {
+  background: linear-gradient(180deg, transparent 55%, rgba(4, 6, 10, .35));
+}
+
+/* ---------------- 小游戏面板：尺寸自适应修复 ---------------- */
+
+.mini-overlay { padding: 2vh 2vw; align-items: stretch; }
+.mini-panel {
+  width: min(1080px, 96vw);
+  max-height: 96vh;
+  margin: auto;
+}
+/* flex 溢出经典问题：子项滚动必须 min-height:0 */
+.mini-body { min-height: 0; }
+.mini-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  max-height: 78vh;
+}
+.rh-field { height: clamp(240px, 52vh, 340px); }
+.df-wrap { width: 100%; }
+.df-pane { flex: 1 1 44%; max-width: 460px; }
+.pz-wrap { width: 100%; }
+.pz-board { width: min(420px, 90%, 52vh); }
+.ct-wrap { width: min(640px, 100%); max-height: 60vh; }
+.br-meter { height: min(300px, 44vh); }

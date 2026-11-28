@@ -71,6 +71,9 @@ const SKIP = /^(tex\/|env\/(grain|leak))/;
 const VIRTUAL: [string, string?][] = [
   ['ending/E', 'cg/s02_atelier_warm'], ['ending/F', 'env/loop_corridor'],
   ['ui/title_video'], ['video/V01'], ['video/V02'], ['video/V03'], ['video/V04'],
+  // 互动剧正片：每场一个视频槽。没上传时用静帧 + 占位条，上传后整场变视频。
+  ...['S01', 'S02', 'S03', 'S04', 'S05', 'S06A', 'S06B', 'S06C', 'S08', 'S09', 'S10', 'S11']
+    .map((id): [string] => [`video-scene/${id}`] as [string]),
 ];
 
 export const SLOTS: Slot[] = (() => {

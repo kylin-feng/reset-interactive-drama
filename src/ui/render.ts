@@ -308,12 +308,32 @@ interface StageParts {
   cg: HTMLElement | null;
 }
 
-function stageBase(spec: StageSpec): StageParts {
+function stageBase(spec: StageSpec, sceneId?: string): StageParts {
   const nodes: HTMLElement[] = [];
   const bgPos = spec.bgPos ?? 'center';
   const bgSize = spec.bgSize ?? 'cover';
   nodes.push(el('div', { class: 'stage-bg' },
     el('div', { class: 'bg-img', style: `background-image:url(${spec.bg});background-position:${bgPos};background-size:${bgSize}` })));
+
+  // 互动剧正片：这一场有视频就以视频为主体（盖住静帧），没视频就挂占位条等上传。
+  if (sceneId) {
+    const slotKey = `video-scene/${sceneId}`;
+    const videoLayer = el('div', { class: 'stage-video' });
+    if (isVideo(slotKey)) {
+      const v = mediaNode(slotKey, 'stage-video-el') as HTMLVideoElement;
+      v.autoplay = true;
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      videoLayer.classList.add('has-video');
+      videoLayer.append(v);
+    } else {
+      videoLayer.append(el('div', { class: 'video-waiting' },
+        el('span', { class: 'vw-icon' }, '▶'),
+        el('span', { class: 'vw-text' }, `等待视频上传 · ${slotKey}`)));
+    }
+    nodes.push(videoLayer);
+  }
 
   let cg: HTMLElement | null = null;
   if (spec.cg && spec.cgFull) {
@@ -821,7 +841,7 @@ class ScenePlayer {
     this.spec = specFor(scene);
     this.s = s;
     this.exit = exit;
-    const parts = stageBase(this.spec);
+    const parts = stageBase(this.spec, scene.id);
     this.castLayer = parts.cast;
     this.aiEl = parts.ai;
     this.hud = parts.hud;
