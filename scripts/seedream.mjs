@@ -3,7 +3,7 @@
 // 用法：node scripts/seedream.mjs <prompt.txt|prompt> <out.webp> [width] [height]
 
 import { createHash, createHmac } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, unlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
 const [, , promptArg, outPath, wArg, hArg] = process.argv;
@@ -21,9 +21,9 @@ async function viaArk() {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      model: 'doubao-seedream-4-0-250828',
+      model: process.env.SEEDREAM_MODEL ?? 'doubao-seedream-5-0-pro-260628',
       prompt,
-      size: `${W}x${H}`,
+      size: W && H ? `${W}x${H}` : '2048x1152',
       response_format: 'url',
       watermark: false,
     }),
@@ -89,8 +89,10 @@ if (!url) { console.error('没有拿到图片 URL'); process.exit(1); }
 
 const img = await fetch(url);
 const buf = Buffer.from(await img.arrayBuffer());
-writeFileSync(outPath.replace(/\.webp$/, '.png'), buf);
+const pngPath = outPath.endsWith('.webp') ? outPath.replace(/\.webp$/, '.png') : outPath;
+writeFileSync(pngPath, buf);
 if (outPath.endsWith('.webp')) {
-  execFileSync('ffmpeg', ['-v', 'error', '-i', outPath.replace(/\.webp$/, '.png'), '-c:v', 'libwebp', '-quality', '88', outPath, '-y']);
+  execFileSync('ffmpeg', ['-v', 'error', '-i', pngPath, '-c:v', 'libwebp', '-quality', '88', outPath, '-y']);
+  try { unlinkSync(pngPath); } catch { /* ignore */ }
 }
 console.log('saved', outPath, buf.length);

@@ -1,6 +1,7 @@
 // S01 节奏走秀：程序合成鼓点（无需音频文件），收缩光圈与目标环重合时按空格 / 点击 / 触屏。
 
 import { h, type MiniEnv } from './frame';
+import { mediaUrl } from '../config/media';
 
 export function rhythm(env: MiniEnv): void {
   const d = env.difficulty;
@@ -10,13 +11,16 @@ export function rhythm(env: MiniEnv): void {
   const approach = [0, 1.5, 1.25, 1.0][d];
 
   const field = h('div', 'rh-field');
+  field.style.backgroundImage = `url(${mediaUrl('cg/scene-S01')})`;
   const runway = h('div', 'rh-runway');
   const target = h('div', 'rh-target');
   const spot = h('div', 'rh-spot');
   const judge = h('div', 'rh-judge');
   const combo = h('div', 'rh-combo');
   const hint = h('div', 'rh-hint', '光圈收缩到白环时：空格 / 点击 / 轻触');
-  field.append(runway, spot, target, judge, combo, hint);
+  const beam = h('div', 'rh-beam');
+  const model = h('div', 'rh-model');
+  field.append(runway, beam, model, spot, target, judge, combo, hint);
   env.stage.append(field);
 
   const AC = (window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext });
@@ -72,6 +76,17 @@ export function rhythm(env: MiniEnv): void {
 
   let score = 0;
   let streak = 0;
+  let walked = 0;
+  const lit = (): void => {
+    field.classList.add('lit');
+    walked = Math.min(1, walked + 1 / total);
+    model.style.left = `${8 + walked * 78}%`;
+    window.setTimeout(() => field.classList.remove('lit'), 200);
+  };
+  const stumble = (): void => {
+    model.classList.add('stumble');
+    window.setTimeout(() => model.classList.remove('stumble'), 300);
+  };
   const flash = (txt: string, cls: string): void => {
     judge.textContent = txt;
     judge.className = `rh-judge show ${cls}`;
@@ -86,9 +101,9 @@ export function rhythm(env: MiniEnv): void {
     const dt = Math.abs(cand.t - tn);
     cand.judged = true;
     cand.el.remove();
-    if (dt < 0.075) { score += 100; streak++; flash('完美', 'perfect'); spot.classList.add('on'); }
-    else if (dt < 0.16) { score += 65; streak++; flash('不错', 'good'); spot.classList.add('on'); }
-    else { streak = 0; flash('偏了', 'miss'); }
+    if (dt < 0.075) { score += 100; streak++; flash('打准了', 'perfect'); spot.classList.add('on'); lit(); }
+    else if (dt < 0.16) { score += 65; streak++; flash('跟上', 'good'); spot.classList.add('on'); lit(); }
+    else { streak = 0; flash('抢拍', 'miss'); stumble(); }
     window.setTimeout(() => spot.classList.remove('on'), 160);
   };
 
@@ -106,7 +121,7 @@ export function rhythm(env: MiniEnv): void {
       if (n.judged) continue;
       const until = n.t - tn;
       if (until < -0.2) {
-        n.judged = true; n.el.remove(); streak = 0; flash('错过', 'miss');
+        n.judged = true; n.el.remove(); streak = 0; flash('灯掉了', 'miss'); stumble();
         continue;
       }
       if (until <= approach) {
@@ -118,7 +133,7 @@ export function rhythm(env: MiniEnv): void {
       }
     }
     const done = notes.filter((n) => n.judged).length;
-    env.status(`${done}/${total}`);
+    env.status(`灯位 ${done}/${total}`);
     if (tn > endAt || done === total) {
       env.finish(score / total);
       return;

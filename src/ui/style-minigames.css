@@ -622,3 +622,58 @@
   .pz-board { width: 92vw; }
   .br-meter { height: 40vh; }
 }
+
+/* 节奏走秀 → 给模特打光：场景图背景 + 追光 + 模特走位 */
+.rh-field {
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+.rh-field::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 8, 12, .74), rgba(6, 8, 12, .44));
+}
+.rh-field.lit { filter: brightness(1.1); }
+.rh-beam {
+  position: absolute;
+  left: 50%;
+  top: -6%;
+  width: 66%;
+  height: 114%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 240, 205, .3), rgba(255, 240, 205, .07) 55%, transparent 74%);
+  opacity: .35;
+  transition: opacity .16s;
+  pointer-events: none;
+}
+.rh-field.lit .rh-beam { opacity: .95; }
+.rh-model {
+  position: absolute;
+  bottom: 17%;
+  left: 8%;
+  width: 13px;
+  height: 58px;
+  border-radius: 7px 7px 4px 4px;
+  background: #0c0e12;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .3), 0 12px 20px rgba(0, 0, 0, .55);
+  transition: left .3s ease;
+  pointer-events: none;
+}
+.rh-model::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  width: 15px;
+  height: 15px;
+  margin-left: -7.5px;
+  border-radius: 50%;
+  background: #0c0e12;
+}
+.rh-model.stumble { animation: rh-stumble .3s ease; }
+@keyframes rh-stumble {
+  25% { transform: translateX(-4px) rotate(-5deg); }
+  75% { transform: translateX(4px) rotate(5deg); }
+}
