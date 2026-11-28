@@ -14,6 +14,7 @@ import {
 import { installEditor } from './ui/editor';
 import { installAssets } from './ui/assets';
 import { initMedia } from './config/media';
+import { track } from './ui/progress';
 import { audio } from './ui/audio';
 
 installStageStyles();
@@ -57,6 +58,8 @@ const ctx: Ctx = {
 
 function render(): void {
   const scrollY = window.scrollY;
+  // 跨周目进度（剧情树 / 结局图鉴 / 小游戏最高分）在这里落盘，之前从未被调用。
+  track(state);
   screenHost.replaceChildren(); // 只清屏；#toasts / #modal-host 常驻
   screenHost.append(renderScreen(state, ctx));
   if (scrollY > 0) window.scrollTo(0, 0);

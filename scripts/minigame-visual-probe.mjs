@@ -23,7 +23,8 @@ const PROBE_TIMEOUT = setTimeout(() => { fs.appendFileSync(LOG, '探针总超时
 const check = (name, ok, detail = '') => { results.push(ok); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' · ' + detail : ''}`); };
 
 try {
-  await page.goto('http://127.0.0.1:8794/', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  const BASE = process.argv[2] ?? 'http://127.0.0.1:8795/';
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 90000 });
   await sleep(4000);
   await waitClick('button', '继续游戏');
   await sleep(1500);
@@ -53,18 +54,18 @@ try {
   await shotGame('rhythm', '节奏走秀', '.rh-field');
   // S04 diff
   await waitClick('button', '【处理署名问题】', 30000); await sleep(400);
-  await (await clickText('.choice-card button', '叫李航')) || (await clickText('.choice-card button', '先撤回'));
+  await (await clickText('.drama-choice', '叫李航')) || (await clickText('.drama-choice', '先撤回'));
   await waitClick('button', '【前往资料台】', 30000);
   await waitClick('button', '【第一轮出口】', 30000);
   await shotGame('diff', '找不同', '.df-wrap');
   // clock（交易）：G01 出口是圆形热点，点热点进入协商屏
-  for (let i = 0; i < 80; i++) {
-    if (await clickText('.hotspot', '查看重启方案')) break;
-    await sleep(200);
-  }
+  await waitClick('button', '查看重启方案', 30000);
   await sleep(1200);
   for (let i = 0; i < 60; i++) { const c = await page.$('[data-deal="R1_B"] button'); if (c) { await c.evaluate((n) => n.click()); break; } await sleep(200); }
   await shotGame('clock', '倒转时钟', '.ck-wrap');
+  // 跳过时钟后会回到交易确认屏，必须点确认才会进入重启过场
+  await clickText('button', '【确认交易】');
+  await sleep(1500);
   // 等重启过场结束并到达 S05（过场带跳过按钮，期间无剧情按钮）
   for (let i = 0; i < 60; i++) {
     const tag = await page.$eval('.scene-tag', (n) => n.textContent).catch(() => '');
@@ -98,7 +99,7 @@ try {
   await shotGame('cart', '抢救样衣', '.ct-wrap');
   await waitClick('button', '【执行已确认交易】', 60000);
   await sleep(3500);
-  for (let i = 0; i < 3; i++) { const any = await page.$('.gate-grid button, .choice-card button'); if (!any) break; const t = await any.evaluate((n) => n.textContent.trim()); if (/【/.test(t)) { await any.evaluate((n) => n.click()); await sleep(600); } else break; }
+  await clickText('.drama-choice', '沉默'); await sleep(800);
   await sleep(400);
   // S08 puzzle
   await waitClick('button', '【质问归档助手】', 60000);

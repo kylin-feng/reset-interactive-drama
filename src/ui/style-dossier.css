@@ -135,7 +135,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 3;
+  /* 必须高于 .stage > .screen 的 --z-ui(10)，否则标题层会盖住选择卡、真实点击点不到 */
+  z-index: 11;
 }
 .hotspot {
   position: absolute;
@@ -1162,6 +1163,8 @@
 }
 .drama-choice {
   position: relative;
+  /* 父层 .hotspot-layer 是 pointer-events:none，这里必须显式打开，否则点不到 */
+  pointer-events: auto;
   flex: 1 1 200px;
   max-width: 320px;
   min-height: 118px;

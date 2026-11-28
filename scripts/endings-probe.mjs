@@ -32,6 +32,8 @@ async function runRoute(name, r) {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('dialog', (d) => d.accept());
   const trail = [];
+  console.log(`\n=== ${name} ===`);
+  const T0 = Date.now();
   const where = () => page.evaluate(() =>
     (document.querySelector('.scene-tag')?.textContent ?? '') + '|' +
     (document.querySelector('.screen-title')?.textContent ?? ''));
@@ -42,10 +44,15 @@ async function runRoute(name, r) {
     }
     return false;
   };
-  const waitClick = async (sel, want, ms = 60000) => {
-    const end = Date.now() + ms;
+  const waitClick = async (sel, want, ms = 30000) => {
+    const t0 = Date.now();
+    const end = t0 + ms;
     while (Date.now() < end) {
-      if (await clickText(sel, want)) { trail.push(want); await sleep(250); return; }
+      if (await clickText(sel, want)) {
+        trail.push(want);
+        console.log(`   ✓ ${want} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+        await sleep(250); return;
+      }
       const skip = await page.$('.playbar .skip');
       if (skip) await skip.evaluate((n) => n.click());
       await sleep(200);
@@ -72,7 +79,7 @@ async function runRoute(name, r) {
     await waitClick('button', '开始新游戏');
     await waitClick('button', '【查看事情经过】');
     await waitClick('button', '【处理署名问题】');
-    await waitClick('.choice-card button', r.w === 'SOLO' ? '先撤回' : '叫李航');
+    await waitClick('.drama-choice', r.w === 'SOLO' ? '先撤回' : '叫李航');
     await waitClick('button', '【前往资料台】');
     await waitClick('button', '【第一轮出口】');
     if (r.g01) {
@@ -82,7 +89,7 @@ async function runRoute(name, r) {
       await deal(r.r1);
       await waitClick('button', '【继续】');
       await waitClick('button', '【执行已确认交易】');
-      await waitClick('button', '【沉默】');
+      await waitClick('.drama-choice', '沉默');
       await waitClick('button', '【质问归档助手】');
       await waitClick('button', '【面对第二次选择】');
       if (r.g02) {
@@ -92,20 +99,37 @@ async function runRoute(name, r) {
         await deal(r.r2);
         await waitClick('button', '【进入复盘会议室】');
         await waitClick('button', '【提交核对】');
-        await waitClick('button', r.d03);
+        await waitClick('.drama-choice', r.d03);
       }
     }
     await sleep(600);
     const tag = await page.$eval('.scene-tag', (n) => n.textContent).catch(() => '?');
     const st = await page.evaluate(() => JSON.parse(localStorage.getItem('reset.save.v2') || '{}'));
     const want = name[0];
-    const pass = st.ending === want;
-    console.log(`${pass ? 'PASS' : 'FAIL'} ${name.padEnd(6)} ending=${st.ending} tag=${tag} phase=${st.phase}${errors.length ? ' errors=' + errors.join(';') : ''}`);
+    // 结局之后必须还能走完「代价账本 → 另开时间线 → 回标题」，否则等于卡死。
+    let loop = null;
+    if (st.ending === want) {
+      try {
+        if (want === 'D') await waitClick('button', '【取走回执】', 15000);
+        await waitClick('button', '【查看代价账本】', 15000);
+        await sleep(700);
+        const rows = await page.$$eval('.ledger-table tbody tr', (n) => n.length).catch(() => 0);
+        await waitClick('button', '【开启另一条时间线】', 15000);
+        await sleep(1200);
+        const back = await page.evaluate(() =>
+          [...document.querySelectorAll('button')].some((b) => b.textContent.includes('继续游戏')));
+        loop = { rows, back };
+      } catch (e) { loop = { err: String(e.message).slice(0, 90) }; }
+    }
+    const pass = st.ending === want && loop?.rows > 0 && loop?.back === true;
+    console.log(`${pass ? 'PASS' : 'FAIL'} ${name.padEnd(6)} ending=${st.ending} tag=${tag} phase=${st.phase} ${((Date.now() - T0) / 1000).toFixed(0)}s loop=${JSON.stringify(loop)}${errors.length ? ' errors=' + errors.join(';') : ''}`);
   } catch (e) {
     console.log(`FAIL ${name.padEnd(6)} ${e.message}`);
     console.log(`     路径: ${trail.join(' > ')}`);
   } finally {
-    await page.close();
+    // Windows 上 await page.close() 会偶发挂死；不等待，让下一个路由继续。
+    try { page.close().catch(() => {}); } catch {}
+    await sleep(400);
   }
 }
 
@@ -114,4 +138,5 @@ for (const [name, r] of Object.entries(ROUTES)) {
   if (only && name !== only) continue;
   await runRoute(name, r);
 }
-await browser.close();
+try { browser.close().catch(() => {}); } catch {}
+setTimeout(() => process.exit(0), 500);

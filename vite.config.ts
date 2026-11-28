@@ -11,7 +11,11 @@ export default defineConfig(({ mode }) => ({
     assetsInlineLimit: mode === 'multi' ? 4096 : 100_000_000,
     chunkSizeWarningLimit: 100_000_000,
     cssCodeSplit: mode !== 'multi',
-    rollupOptions: mode === 'multi' ? {} : { output: { inlineDynamicImports: true } },
+    // 单文件版必须打成经典脚本（iife）：<script type="module"> 在 file:// 下会被
+    // Chrome 以 CORS（origin=null）拒绝，双击 HTML 就是白屏。
+    rollupOptions: mode === 'multi' ? {} : {
+      output: { format: 'iife', inlineDynamicImports: true, name: 'ResetDrama' },
+    },
   },
   plugins: mode === 'multi' ? [] : [viteSingleFile()],
   test: {

@@ -39,7 +39,7 @@ try {
   }
   await sleep(2000);
 
-  const panel = await page.$('.editor, .ed-panel, [class*="editor"]');
+  const panel = await page.$('#edit-dock, .editor, .ed-panel, [class*="editor"]');
   check('编辑器面板打开', !!panel);
   await page.screenshot({ path: 'tmp-shots/editor.png' });
 
@@ -58,14 +58,34 @@ try {
   const fileInputs = await page.$$eval('input[type=file]', (ns) => ns.length);
   log('file input 数量: ' + fileInputs);
 
-  // 直接读媒体槽位定义，确认可上传的槽位确实生成了
-  const slots = await page.evaluate(async () => {
-    try {
-      const m = await import('/src/config/media.ts');
-      return { count: m.SLOTS.length, groups: [...new Set(m.SLOTS.map((s) => s.group))] };
-    } catch { return null; }
+  // 直接读媒体槽位定义（仅 dev server 有源码路径；preview 下跳过，避免 404 噪音）
+  if (/:(5173|5174)\//.test(BASE)) {
+    const slots = await page.evaluate(async () => {
+      try {
+        const m = await import('/src/config/media.ts');
+        return { count: m.SLOTS.length };
+      } catch { return null; }
+    });
+    if (slots) log('SLOTS 定义: ' + slots.count + ' 个槽位');
+  }
+
+  // 场次视频区：必须够宽（用户反馈“太小”）、12 个场次行、每行都有上传按钮
+  const sv = await page.evaluate(() => {
+    const dock = document.querySelector('#edit-dock')
+      ?? [...document.querySelectorAll('div')].find((d) => d.className && String(d.className).includes('dock'));
+    const rows = [...document.querySelectorAll('.ed-sv-row')];
+    return {
+      dockW: Math.round(dock?.getBoundingClientRect().width ?? 0),
+      rows: rows.length,
+      rowH: rows[0] ? Math.round(rows[0].getBoundingClientRect().height) : 0,
+      btns: rows.filter((r) => r.querySelector('button')).length,
+      boxH: Math.round(document.querySelector('.ed-scenevideos')?.getBoundingClientRect().height ?? 0),
+    };
   });
-  if (slots) log('SLOTS 定义: ' + slots.count + ' 个槽位, 分组=' + JSON.stringify(slots.groups.slice(0, 8)));
+  check('场次视频区够大（12 行 + 上传按钮）', sv.dockW >= 400 && sv.rows === 12 && sv.btns === 12 && sv.rowH >= 36, JSON.stringify(sv));
+  await page.evaluate(() => document.querySelector('.ed-scenevideos')?.scrollIntoView({ block: 'center' }));
+  await sleep(500);
+  await page.screenshot({ path: 'tmp-shots/editor-video.png' });
 
   if (errors.length) log('页面错误: ' + JSON.stringify([...new Set(errors)].slice(0, 5)));
   const failed = results.filter((x) => !x).length;
@@ -75,6 +95,7 @@ try {
   log('探针异常: ' + e.message);
   process.exitCode = 2;
 } finally {
-  await page.close();
-  await browser.close();
+  // Windows 上 close 可能挂死：不等待，直接退出
+  try { page.close().catch(() => {}); browser.close().catch(() => {}); } catch {}
+  setTimeout(() => process.exit(typeof process.exitCode === 'number' ? process.exitCode : 0), 600);
 }

@@ -76,14 +76,14 @@ async function reachD03() {
   await waitClick('button', '开始新游戏');
   await waitClick('button', '【查看事情经过】');
   await waitClick('button', '【处理署名问题】');
-  await waitClick('.choice-card button', '叫李航');
+  await waitClick('.drama-choice', '叫李航');
   await waitClick('button', '【前往资料台】');
   await waitClick('button', '【第一轮出口】');
   await waitClick('button', '查看重启方案');
   await deal('R1_B');
   await waitClick('button', '【继续】');
   await waitClick('button', '【执行已确认交易】');
-  await waitClick('button', '【沉默】');
+  await waitClick('.drama-choice', '沉默');
   await waitClick('button', '【质问归档助手】');
   await waitClick('button', '【面对第二次选择】');
   await waitClick('button', '查看重开方案');
@@ -93,7 +93,7 @@ async function reachD03() {
   // 停在 D03（有 E_A..E_F 按钮的那一屏）
   const end = Date.now() + 20000;
   while (Date.now() < end) {
-    const has = await page.$$eval('button', (b) => b.some((x) => x.textContent.includes('E_A【')));
+    const has = await page.$$eval('button', (b) => b.some((x) => x.textContent.includes('E_A')));
     if (has) return true;
     const skip = await page.$('.playbar .skip');
     if (skip) await skip.evaluate((n) => n.click());
@@ -123,7 +123,7 @@ try {
   const allBtns = await page.$$eval('button', (bs) => bs.map((b) => [b.textContent.trim().replace(/\s+/g, ' ').slice(0, 26), b.className]));
   log('D03 全部按钮: ' + JSON.stringify(allBtns));
   const disabled = await page.$$eval('button', (bs) =>
-    bs.filter((b) => /E_E【|E_F【/.test(b.textContent)).map((b) => [b.textContent.trim().slice(0, 12), b.className.includes('disabled')]));
+    bs.filter((b) => /E_E|E_F/.test(b.textContent)).map((b) => [b.textContent.trim().slice(0, 12), b.disabled || b.className.includes('off')]));
   report('隐藏按钮在条件不足时禁用', disabled.length === 2 && disabled.every(([, d]) => d), JSON.stringify(disabled));
 
   // 注入满足 E/F 的条件（小游戏满分 + S07 关系表达 + 两次重启）。
@@ -140,12 +140,12 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sleep(1500);
   const enabled = await page.$$eval('button', (bs) =>
-    bs.filter((b) => /E_E【|E_F【/.test(b.textContent)).map((b) => [b.textContent.trim().slice(0, 12), !b.className.includes('disabled')]));
+    bs.filter((b) => /E_E|E_F/.test(b.textContent)).map((b) => [b.textContent.trim().slice(0, 12), !b.disabled && !b.className.includes('off')]));
   report('隐藏按钮注入条件后解锁', enabled.length === 2 && enabled.every(([, e]) => e), JSON.stringify(enabled));
   await page.screenshot({ path: `${SHOT_DIR}/d03-with-hidden.png` });
 
   // 进入 E
-  await waitClick('button', 'E_E【');
+  await waitClick('button', 'E_E');
   await sleep(1600);
   const sE = await save();
   const tagE = await page.$eval('.scene-tag', (n) => n.textContent).catch(() => '?');
@@ -162,7 +162,7 @@ try {
   });
   await page.reload({ waitUntil: 'domcontentloaded' });
   await sleep(1500);
-  await waitClick('button', 'E_F【');
+  await waitClick('button', 'E_F');
   await sleep(1600);
   const sF = await save();
   const tagF = await page.$eval('.scene-tag', (n) => n.textContent).catch(() => '?');
@@ -177,6 +177,7 @@ try {
   log('探针异常: ' + e.message);
   process.exitCode = 2;
 } finally {
-  await page.close();
-  await browser.close();
+  // Windows 上 close 可能挂死：不等待，直接退出
+  try { page.close().catch(() => {}); browser.close().catch(() => {}); } catch {}
+  setTimeout(() => process.exit(typeof process.exitCode === "number" ? process.exitCode : 0), 600);
 }

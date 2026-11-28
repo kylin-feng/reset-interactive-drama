@@ -816,7 +816,6 @@ class ScenePlayer {
   private readonly castLayer: HTMLElement;
   private readonly aiEl: HTMLElement | null;
   private readonly hud: HTMLElement;
-  private readonly cutinHost: HTMLElement;
   private readonly chapterHost: HTMLElement;
   private readonly cast = new Map<CharId, HTMLElement>();
   private castOrder: CharId[] = [];
@@ -824,7 +823,6 @@ class ScenePlayer {
   private hudTimer = 0;
   private chapterTimer = 0;
   private chapterActive = false;
-  private cutinShowing = false;
   private typing: { finish: () => void } | null = null;
   private typeTimer = 0;
   private playTimer = 0;
@@ -843,7 +841,6 @@ class ScenePlayer {
     this.castLayer = parts.cast;
     this.aiEl = parts.ai;
     this.hud = parts.hud;
-    this.cutinHost = parts.cutin;
     this.chapterHost = parts.chapter;
     this.host = el('div', {
       class: `screen scene stage grade-${this.spec.grade} fx-${this.spec.fx}`,
@@ -878,9 +875,7 @@ class ScenePlayer {
     }
     fadeOutCg(parts.cg, 3000);
     this.startSceneSounds();
-    if (this.spec.cutin && this.spec.fx === 'cutin') {
-      window.setTimeout(() => { if (this.host.isConnected) this.showCutin(); }, 420);
-    }
+    // 影视剧形态：不再弹拍立得立绘（用户明确要求去 CG / 立绘），全部交给视频层与字幕。
     this.showChapter();
     this.advance();
     if (chat) chat(this.host, s);
@@ -1118,29 +1113,6 @@ class ScenePlayer {
     if (next) this.setHud(next);
   }
 
-  // ---------- cut-in / 章节卡 ----------
-
-  private showCutin(): void {
-    if (!this.spec.cutin || this.cutinShowing) return;
-    if (this.chapterActive) {
-      // 章节卡在读秒：等卡片退场再切特写，避免两张卡叠在画面中心。
-      window.setTimeout(() => { if (this.host.isConnected) this.showCutin(); }, 300);
-      return;
-    }
-    this.cutinShowing = true;
-    const card = el('div', { class: 'cutin' },
-      el('img', { src: this.spec.cutin.src, alt: '' }),
-      el('span', { class: 'cutin-cap' }, this.spec.cutin.cap));
-    this.cutinHost.append(card);
-    this.host.classList.add('cutin-active');
-    audio.play('stamp');
-    window.setTimeout(() => card.classList.add('out'), 2000);
-    window.setTimeout(() => {
-      card.remove();
-      this.host.classList.remove('cutin-active');
-      this.cutinShowing = false;
-    }, 2440);
-  }
 
   private showChapter(): void {
     const chapter = this.spec.chapter;
@@ -1339,8 +1311,10 @@ function stageShell(scene: SceneDef, content: HTMLElement, key?: string, overlay
     class: `stage stage-screen grade-${spec.grade} fx-${spec.fx}`,
     style: stageStyle(spec),
   }, ...parts.nodes);
-  if (overlay) host.append(overlay);
+  // 标题层先入 DOM、交互浮层后入：否则 .screen 会盖住选择卡，真实鼠标点不到
+  //（此前的自动化用 element.click() 绕过命中测试，才没暴露）。
   host.append(content);
+  if (overlay) host.append(overlay);
   unlockCg(spec.cgId);
   fadeOutCg(parts.cg, 2600);
   return host;

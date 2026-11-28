@@ -84,7 +84,7 @@ try {
 
   await waitClick('button', '【处理署名问题】', 30000);
   await sleep(400);
-  await (clickText('.choice-card button', '叫李航') || clickText('.choice-card button', '先撤回'));
+  await (clickText('.drama-choice', '叫李航') || clickText('.drama-choice', '先撤回'));
   await waitClick('button', '【前往资料台】', 30000);
 
   // S04 → diff
@@ -116,13 +116,9 @@ try {
   await sleep(3500); // 重启过场
 
   // S07 → S08：先处理可能的沉默/表达，再退出 S08
-  for (let i = 0; i < 3; i++) {
-    const anyChoice = await page.$('.gate-grid button, .choice-card button');
-    if (!anyChoice) break;
-    const txt = await anyChoice.evaluate((n) => n.textContent.trim());
-    if (/【/.test(txt)) { await anyChoice.evaluate((n) => n.click()); await sleep(600); } else break;
-  }
-  await sleep(500);
+  // S07 影视选择卡：必须点一张才进 S08
+  await clickText('.drama-choice', '沉默');
+  await sleep(800);
 
   // S08 → puzzle
   r = await advance('【质问归档助手】', 'S08');

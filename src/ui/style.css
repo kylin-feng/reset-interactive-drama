@@ -3007,7 +3007,8 @@ html[data-reduce-motion='1'] #app .hud-overlay { animation: none !important; opa
 
 /* ================= 影游播放条（自动推进，不靠点击翻页） ================= */
 #app .playbar {
-  position: fixed; right: 22px; bottom: 22px; z-index: 45;
+  /* 右侧留出「素材库」浮钮的宽度：否则跳过/暂停会被它盖住，真实点击点不到 */
+  position: fixed; right: 120px; bottom: 22px; z-index: 45;
   display: flex; gap: 8px; align-items: center;
 }
 #app .playbar .pbtn {

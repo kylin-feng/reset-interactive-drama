@@ -4,3 +4,8 @@ dist-multi/
 e2e/
 tmp-shots/
 scripts/_*.log
+
+# 本地部署镜像与探针产物
+ghpages/
+tmp-shots/
+scripts/_*.log
