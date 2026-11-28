@@ -11,7 +11,7 @@ export function rhythm(env: MiniEnv): void {
   const approach = [0, 1.5, 1.25, 1.0][d];
 
   const field = h('div', 'rh-field');
-  field.style.backgroundImage = `url(${mediaUrl('cg/scene-S01')})`;
+  field.style.backgroundImage = `url(${mediaUrl('cg/s01')})`;
   const runway = h('div', 'rh-runway');
   const target = h('div', 'rh-target');
   const spot = h('div', 'rh-spot');
