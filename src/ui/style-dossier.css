@@ -1250,3 +1250,66 @@
 .drama-choices.d03 .drama-choice { flex-basis: 30%; min-width: 170px; max-width: 300px; min-height: 108px; padding: 14px 14px 12px; }
 .drama-choices.d03 .dc-title { font-size: 14px; }
 .drama-choices.d03 .dc-sub { font-size: 10.5px; }
+
+
+/* ================================================================
+   编辑器：加宽 + 场次视频区改大卡（修复“太小”的问题）
+   ================================================================ */
+
+#edit-dock { width: min(460px, 92vw); }
+
+.ed-scenevideos {
+  padding: 12px;
+  border-width: 1.5px;
+}
+.ed-scenevideos .ed-media-title {
+  font-size: 13px;
+  margin-bottom: 10px;
+  color: var(--seal, #a8322c);
+}
+/* 大卡列表：一行一场，名称 + 状态 + 大按钮 */
+.ed-sv-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  max-height: 44vh;
+  overflow: auto;
+  padding-right: 4px;
+}
+.ed-sv-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 253, 247, .82);
+  border: 1px solid rgba(120, 100, 70, .38);
+  border-radius: 5px;
+}
+.ed-sv-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #c4b8a2;
+  flex: none;
+}
+.ed-sv-dot.on { background: #4f7a3f; box-shadow: 0 0 8px rgba(79, 122, 63, .8); }
+.ed-sv-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .1em;
+  color: var(--ink, #24211a);
+  font-family: var(--font-mono, monospace);
+}
+.ed-sv-row .ed-btn {
+  margin-left: auto;
+  padding: 7px 18px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+/* 状态文字 */
+.ed-sv-state {
+  font-size: 11px;
+  color: #7d7160;
+  letter-spacing: .06em;
+}
+.ed-sv-state.on { color: #4f7a3f; font-weight: 600; }

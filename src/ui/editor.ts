@@ -288,9 +288,12 @@ function buildDock(): HTMLElement {
       input.type = 'file';
       input.accept = 'video/*';
       input.style.display = 'none';
+      const state = document.createElement('span');
+      state.className = `ed-sv-state${isVideo(key) ? ' on' : ''}`;
+      state.textContent = isVideo(key) ? '已上传' : '未上传';
       const pick = document.createElement('button');
       pick.className = 'ed-btn';
-      pick.textContent = isVideo(key) ? '重传' : '上传';
+      pick.textContent = isVideo(key) ? '重新上传' : '上传视频';
       pick.onclick = () => input.click();
       input.onchange = async () => {
         const f = input.files?.[0];
@@ -303,7 +306,7 @@ function buildDock(): HTMLElement {
           toast('上传失败：' + (e instanceof Error ? e.message : String(e)));
         }
       };
-      row.append(dot, label, pick, input);
+      row.append(dot, label, state, pick, input);
       videoList.append(row);
     }
   };
