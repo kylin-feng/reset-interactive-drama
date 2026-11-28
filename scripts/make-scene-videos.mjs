@@ -62,11 +62,14 @@ function bgFilter(move) {
   return `${base},zoompan=z='1+0.08*on/${N}':${center}:d=${N}:s=1280x720:fps=${FPS}[bg]`;
 }
 
-function cardFilter(_label) {
+function figureFilter() {
   return [
-    '[1:v]crop=360:887:200:0,scale=-2:380,eq=brightness=-0.05:saturation=0.92',
-    'pad=iw+20:ih+20:10:10:color=0x0f1218',
-    'format=rgba,fade=t=in:st=0.45:d=0.55:alpha=1[card]',
+    // 抠掉白底，让人物直接站进场景（不再是一个黑框照片）
+    '[1:v]crop=360:887:200:0,colorkey=0xffffff:0.14:0.03,scale=-2:470,eq=brightness=-0.04:saturation=0.92',
+    'format=rgba,fade=t=in:st=0.4:d=0.6:alpha=1[fig]',
+    // 落一层软阴影，避免“贴纸感”
+    '[fig]split[figA][figB]',
+    '[figB]colorchannelmixer=rr=0:gg=0:bb=0:aa=0.42,boxblur=9:2[sh]',
   ].join(',');
 }
 
@@ -76,8 +79,9 @@ for (const j of JOBS) {
   const out = join(OUT, `scene-${j.id}.mp4`);
   const filter = [
     bgFilter(j.move),
-    cardFilter(j.label),
-    `[bg][card]overlay=x=W-w-56:y='180+22*(1-min(1,max(0,(t-0.45)/0.55)))':shortest=0[v0]`,
+    figureFilter(),
+    `[bg][sh]overlay=x=574:y='96+14*(1-min(1,max(0,(t-0.4)/0.6)))':shortest=0[b1]`,
+    `[b1][figA]overlay=x=562:y='82+14*(1-min(1,max(0,(t-0.4)/0.6)))':shortest=0[v0]`,
     `[v0]noise=alls=4:allf=t+u,vignette=PI/4.6,fade=t=in:st=0:d=0.5,fade=t=out:st=${D - 0.55}:d=0.55,format=yuv420p[v]`,
   ].join(';');
 

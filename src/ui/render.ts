@@ -1027,7 +1027,7 @@ class ScenePlayer {
       const spoken = speakLine(b.text, pitch, b.仿声 ? 0.92 : 0.98);
       if (spoken) {
         void spoken.then(() => {
-          if (this.paused || !this.host.isConnected) return;
+          if (this.paused || this.exited || !this.host.isConnected) return;
           window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 240);
         });
         return;
@@ -1036,7 +1036,7 @@ class ScenePlayer {
       const spoken = speakLine(b.text, 0.95, 1.0);
       if (spoken) {
         void spoken.then(() => {
-          if (this.paused || !this.host.isConnected) return;
+          if (this.paused || this.exited || !this.host.isConnected) return;
           window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 220);
         });
         return;
