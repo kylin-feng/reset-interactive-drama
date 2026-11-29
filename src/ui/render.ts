@@ -895,19 +895,20 @@ const VOICE_MAP = voiceMap as Record<string, string>;
 
 /** 播放预生成的角色配音；没有录音或已静音时返回 null（调用方退回 TTS）。 */
 function playRecorded(key: string): Promise<boolean> | null {
-  // 浏览器自带多个中文音色（Edge 的在线自然音色）时优先用它们，能真正做到一人一嗓。
-  if (zhVoices().length >= 4) return null;
   const src = VOICE_MAP[key];
   if (!src) return null;
   if (getUiSettings().muted) return null;
   return new Promise((resolve) => {
     const a = new Audio(src);
     lineAudio = a;
+    // 便于验收：当前播放的录音 key（结束后清除）。
+    document.body.dataset.voice = key;
     let settled = false;
     const end = (ok: boolean): void => {
       if (settled) return;
       settled = true;
       if (lineAudio === a) lineAudio = null;
+      if (document.body.dataset.voice === key) delete document.body.dataset.voice;
       resolve(ok);
     };
     a.addEventListener('ended', () => end(true));
@@ -1052,15 +1053,23 @@ class ScenePlayer {
     cancelSpeech();
     if (this.videoMode && this.sceneVideoEl) {
       const v = this.sceneVideoEl;
-      // 镜头只有 8 秒，台词可能更长：循环播放，别在最后定格。
-      v.loop = true;
+      // 视频只播一次：播完定格在最后一帧，不再循环。
+      v.loop = false;
       v.muted = !this.suppressVoice;
       v.addEventListener('error', () => { if (this.host.isConnected) this.showExit(); });
-      void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); });
+      if (this.suppressVoice) {
+        // 有原声视频的场次：放完视频直接出交互出口，不跑台词/字幕。
+        v.addEventListener('ended', () => { if (this.host.isConnected) this.showExit(); });
+        this.pauseBtn.remove();
+        void v.play().catch(() => { v.muted = true; void v.play().catch(() => { if (this.host.isConnected) this.showExit(); }); });
+      } else {
+        void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); });
+        this.advance();
+      }
     } else {
       this.pauseBtn.remove(); // 静帧没有播放过程，暂停无意义
+      this.advance();
     }
-    this.advance();
     if (chat) chat(this.host, s);
   }
 
@@ -1111,7 +1120,15 @@ class ScenePlayer {
         return;
       }
     } else if (b.k === 'nar' && !this.suppressVoice) {
-      // 没有视频的场次：旁白要朗读，配合字幕。
+      // 没有视频的场次：旁白要朗读，配合字幕。优先用预生成的自然叙事音色。
+      const rec = playRecorded(`nar|${b.text}`);
+      if (rec) {
+        void rec.then((ok) => {
+          if (this.paused || this.exited || !this.host.isConnected) return;
+          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, ok ? 200 : 600);
+        });
+        return;
+      }
       const spoken = speakLine(b.text, 0.95, 1.0, VOICE_PREF.sys);
       if (spoken) {
         void spoken.then(() => {
