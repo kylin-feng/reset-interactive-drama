@@ -12,3 +12,7 @@ scripts/_*.log
 scripts/_*.html
 tmp-cg/
 dist-full/
+dist-light/
+
+# 结局原片超过 GitHub 单文件上限，随 zip 分发，不进仓库
+public/media/end-*.mp4
