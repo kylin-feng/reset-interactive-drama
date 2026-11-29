@@ -1,7 +1,11 @@
 # 沉默的羔羊 · THE SILENT LAMB
 
-互动影游网页版 v5.8.5：三轮 / 两次重启 / 四结局 + 两个隐藏结局 / 58 条主路径。
+互动影游网页版 v5.8.6：三轮 / 两次重启 / 四结局 + 两个隐藏结局 / 58 条主路径。
 源码模块化开发，构建期用 [vite-plugin-singlefile](https://github.com/richardtallent/vite-plugin-singlefile) 聚合为单个 HTML，双击即玩。
+
+## 在线试玩
+
+https://kylin-feng.github.io/reset-interactive-drama/
 
 ## 直接玩（完整版）
 
