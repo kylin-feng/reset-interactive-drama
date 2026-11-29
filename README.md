@@ -5,7 +5,7 @@
 
 ## 直接玩（完整版）
 
-到 [Releases](https://github.com/kylin-feng/reset-interactive-drama/releases/tag/v5.8.5) 下载 `沉默的羔羊-完整版-v5.8.5.zip`（约 423MB，结局原片未压缩）：
+到 [Releases](https://github.com/kylin-feng/reset-interactive-drama/releases/tag/v5.8.5) 下载 `THE-SILENT-LAMB-v5.8.5.zip`（约 423MB，结局原片未压缩）：
 
 1. 解压得到 `index.html` + `media/`
 2. 双击 `index.html`，用 Chrome / Edge 打开
