@@ -883,6 +883,9 @@ const VOICE_RATE: Partial<Record<CharId, number>> = {
   zhouye: 0.97, zhouning: 1.0, ai: 0.9, sys: 1.0,
 };
 
+/** 这些场次的视频自带原声（剧中原片）：播放时不再叠 TTS/旁白。 */
+const SCENE_HAS_AUDIO = new Set(['S01', 'S02', 'S11']);
+
 let speechSeq = 0;
 let speechResolve: (() => void) | null = null;
 let lineAudio: HTMLAudioElement | null = null;
@@ -985,6 +988,8 @@ class ScenePlayer {
   private exited = false;
   private readonly sceneVideoEl: HTMLVideoElement | null;
   private readonly videoMode: boolean;
+  /** 该场视频自带原声：不再叠 TTS/旁白，直接用视频声音。 */
+  private readonly suppressVoice: boolean;
   private readonly playbar: HTMLElement;
   private readonly pauseBtn: HTMLButtonElement;
 
@@ -1039,14 +1044,16 @@ class ScenePlayer {
     // 视频当画面、字幕+配音讲故事：两者叠在一起，而不是二选一。
     this.sceneVideoEl = this.host.querySelector('.stage-video-el') as HTMLVideoElement | null;
     this.videoMode = !!this.host.querySelector('.stage-video.has-video') && !!this.sceneVideoEl;
+    // 自带原声的场次（三段剧中原片）不再叠旁白/配音，开视频声音。
+    this.suppressVoice = this.videoMode && SCENE_HAS_AUDIO.has(scene.id);
     cancelSpeech();
     if (this.videoMode && this.sceneVideoEl) {
       const v = this.sceneVideoEl;
       // 镜头只有 8 秒，台词可能更长：循环播放，别在最后定格。
       v.loop = true;
-      v.muted = true;
+      v.muted = !this.suppressVoice;
       v.addEventListener('error', () => { if (this.host.isConnected) this.showExit(); });
-      void v.play().catch(() => undefined);
+      void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); });
     } else {
       this.pauseBtn.remove(); // 静帧没有播放过程，暂停无意义
     }
@@ -1080,7 +1087,7 @@ class ScenePlayer {
     if (this.paused) return;
     const len = b.k === 'line' || b.k === 'nar' || b.k === 'sys' ? b.text.length : 0;
 
-    if (b.k === 'line') {
+    if (b.k === 'line' && !this.suppressVoice) {
       const who = b.仿声 ? 'ai' : b.who;
       // 预生成的角色配音优先：每个角色是不同音色，浏览器里听得出区别。
       const rec = playRecorded(`${who}|${b.text}`);
@@ -1100,16 +1107,8 @@ class ScenePlayer {
         });
         return;
       }
-    } else if (b.k === 'nar' || b.k === 'sys') {
-      const spoken = speakLine(b.text, 0.95, 1.0, VOICE_PREF.sys);
-      if (spoken) {
-        void spoken.then(() => {
-          if (this.paused || this.exited || !this.host.isConnected) return;
-          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 220);
-        });
-        return;
-      }
     }
+    // 旁白与系统行只上字幕，不再配音（用户明确要求取消旁白朗读）。
 
     const hold = b.k === 'panel' ? 2300 : b.k === 'video' ? 2600 : Math.min(3400, Math.max(1200, 800 + len * 38));
     const typing = len * Math.max(0, typingDelay());
