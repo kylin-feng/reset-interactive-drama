@@ -1625,3 +1625,28 @@ body.edit-mode .video-waiting { display: flex; }
   object-fit: contain;
   display: block;
 }
+
+/* ================================================================
+   结局：先放视频，播完（或点跳过）再淡入结局 UI
+   ================================================================ */
+
+#app .ending-video-first .scene-head,
+#app .ending-video-first .ending-body,
+#app .ending-video-first .dlg-box {
+  opacity: 0;
+  pointer-events: none;
+}
+#app .screen.scene .scene-head,
+#app .screen.scene .ending-body,
+#app .screen.scene .dlg-box {
+  transition: opacity .7s ease;
+}
+#app .ending-skip {
+  position: absolute;
+  right: 26px;
+  bottom: 26px;
+  z-index: 6;
+  opacity: .85;
+  letter-spacing: .12em;
+}
+#app .ending-skip:hover { opacity: 1; }

@@ -882,6 +882,8 @@ const VOICE_MAP = voiceMap as Record<string, string>;
 
 /** 播放预生成的角色配音；没有录音或已静音时返回 null（调用方退回 TTS）。 */
 function playRecorded(key: string): Promise<boolean> | null {
+  // 浏览器自带多个中文音色（Edge 的在线自然音色）时优先用它们，能真正做到一人一嗓。
+  if (zhVoices().length >= 4) return null;
   const src = VOICE_MAP[key];
   if (!src) return null;
   if (getUiSettings().muted) return null;
@@ -1781,18 +1783,33 @@ function endingScreen(s: GameState, ctx: Ctx): HTMLElement {
             }, '【查看代价账本】')
           : null)));
 
-  // 结局视频：有素材就整段铺在结局画面下，文字/片尾叠在上面；没有就保持静态图。
+  // 结局先播视频、播完（或跳过）再淡入结局 UI。
   const endVid = `video-ending/${key}`;
   if (isVideo(endVid)) {
     const layer = el('div', { class: 'ending-video' }, mediaNode(endVid, 'ending-video-el'));
     host.prepend(layer);
+    host.classList.add('ending-video-first');
     const v = layer.querySelector('video');
+    let revealed = false;
+    const reveal = (): void => {
+      if (revealed) return;
+      revealed = true;
+      host.classList.remove('ending-video-first');
+      skip.remove();
+      v?.pause();
+    };
+    const skip = el('button', { class: 'btn ghost ending-skip', onclick: () => reveal() }, '跳过');
+    host.append(skip);
     if (v) {
       v.loop = false;
       v.muted = false;
       v.playsInline = true;
-      v.addEventListener('error', () => layer.remove());
-      void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); });
+      v.addEventListener('ended', reveal);
+      v.addEventListener('error', () => { layer.remove(); reveal(); });
+      void v.play().catch(() => {
+        v.muted = true;
+        void v.play().catch(() => { layer.remove(); reveal(); });
+      });
     }
   }
 
