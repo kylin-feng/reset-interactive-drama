@@ -1341,7 +1341,7 @@ body.edit-mode .video-waiting { display: flex; }
 .ed-sv-state.on { color: #4f7a3f; font-weight: 600; }
 
 /* ================================================================
-   标题页：左侧导航 / 中间存档 / 右侧大图详情（参考布局，深色胶片版）
+   标题页：左侧导航 / 右侧海报封面（参考布局，深色胶片版）
    ================================================================ */
 
 /* 旧规则 #app .title-screen 是 flex 且权重更高，这里必须带 #app 覆盖 */
@@ -1353,7 +1353,7 @@ body.edit-mode .video-waiting { display: flex; }
   align-items: stretch;
   justify-content: normal;
   display: grid;
-  grid-template-columns: 220px 372px minmax(420px, 1fr);
+  grid-template-columns: 220px minmax(420px, 1fr);
   gap: 20px;
   padding: 24px 28px;
   background: #04060a;

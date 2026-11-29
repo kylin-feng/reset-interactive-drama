@@ -636,12 +636,6 @@ function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
       el('span', { class: 'ts-nav-label' }, label),
       sub == null ? null : el('small', {}, sub));
 
-  const save = (thumbKey: string, title: string, sub: string, onClick: () => void, primary = false): HTMLElement =>
-    el('button', { class: `ts-save${primary ? ' primary' : ''}`, onclick: onClick },
-      el('span', { class: 'ts-thumb', style: `background-image:url(${mediaUrl(thumbKey)})` }),
-      el('span', { class: 'ts-save-body' }, el('b', {}, title), el('small', {}, sub)),
-      el('span', { class: 'ts-save-go' }, '▶'));
-
   const fact = (ico: string, label: string, value: string, cls = ''): HTMLElement =>
     el('div', { class: `ts-fact${cls ? ' ' + cls : ''}` },
       el('span', { class: 'ts-fact-ico' }, ico),
@@ -668,14 +662,6 @@ function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
       nav('▣', '结局与 CG', `${p.endings.length}/${ENDING_KEYS.length}`, () => openArchive(s)),
       nav('◍', '角色档案', '7 人', () => showGallery()),
       nav('⚙', '设置', null, () => openSettings())),
-    el('section', { class: 'ts-list' },
-      el('div', { class: 'ts-list-head' },
-        el('h2', {}, '存档'),
-        el('span', {}, '单存档 · 自动保存')),
-      save('cg/title_keyart', started ? '继续游戏' : '开始游戏', phaseTitle(s), start, true),
-      save('env/street', '结局与 CG', `已收集 ${p.endings.length} / ${ENDING_KEYS.length}`, () => openArchive(s)),
-      save('scene-desk', '剧情树', `${p.seen.length} 个节点已点亮`, () => openTreePanel(s)),
-      el('div', { class: 'ts-note' }, '+ 多存档 / 手动存档 · 后续版本')),
     el('aside', { class: 'ts-detail' },
       art,
       el('dl', { class: 'ts-facts' },
