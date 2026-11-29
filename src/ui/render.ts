@@ -986,6 +986,8 @@ class ScenePlayer {
   private typeTimer = 0;
   private playTimer = 0;
   private paused = false;
+  /** 旁白节拍：只显示字幕，等玩家点击继续。 */
+  private waitingClick = false;
   private i = 0;
   private exited = false;
   private readonly sceneVideoEl: HTMLVideoElement | null;
@@ -1030,6 +1032,13 @@ class ScenePlayer {
       this.pauseBtn,
       el('button', { class: 'pbtn skip', onclick: () => this.skipScene() }, '跳过本段'));
     this.host.append(this.playbar);
+
+    // 旁白节拍等待点击：点画面任意处继续（按钮除外）。
+    this.host.addEventListener('pointerdown', (e) => {
+      if (!this.waitingClick) return;
+      if ((e.target as HTMLElement | null)?.closest('button')) return;
+      this.advance();
+    });
 
     this.prepareAi();
     unlockCg(this.spec.cgId);
@@ -1097,7 +1106,13 @@ class ScenePlayer {
   private schedule(b: Beat): void {
     window.clearTimeout(this.playTimer);
     if (this.paused) return;
-    const len = b.k === 'line' || b.k === 'nar' || b.k === 'sys' ? b.text.length : 0;
+    if (b.k === 'nar') {
+      // 旁白：只显示字幕，不朗读、不自动走，等玩家点击继续。
+      this.waitingClick = true;
+      this.host.classList.add('waiting-click');
+      return;
+    }
+    const len = b.k === 'line' || b.k === 'sys' ? b.text.length : 0;
 
     if (b.k === 'line' && !this.suppressVoice) {
       const who = b.仿声 ? 'ai' : b.who;
@@ -1119,26 +1134,8 @@ class ScenePlayer {
         });
         return;
       }
-    } else if (b.k === 'nar' && !this.suppressVoice) {
-      // 没有视频的场次：旁白要朗读，配合字幕。优先用预生成的自然叙事音色。
-      const rec = playRecorded(`nar|${b.text}`);
-      if (rec) {
-        void rec.then((ok) => {
-          if (this.paused || this.exited || !this.host.isConnected) return;
-          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, ok ? 200 : 600);
-        });
-        return;
-      }
-      const spoken = speakLine(b.text, 0.95, 1.0, VOICE_PREF.sys);
-      if (spoken) {
-        void spoken.then(() => {
-          if (this.paused || this.exited || !this.host.isConnected) return;
-          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 220);
-        });
-        return;
-      }
     }
-    // 系统行只上字幕，不朗读。
+    // 旁白已整体取消；系统行只上字幕，不朗读。
 
     const hold = b.k === 'panel' ? 2300 : b.k === 'video' ? 2600 : Math.min(3400, Math.max(1200, 800 + len * 38));
     const typing = len * Math.max(0, typingDelay());
@@ -1176,10 +1173,13 @@ class ScenePlayer {
   }
 
   advance(): void {
+    this.waitingClick = false;
+    this.host.classList.remove('waiting-click');
     while (this.i < this.scene.beats.length) {
       const beat = this.scene.beats[this.i];
       // 没有回放素材的 V 拍直接跳过，不要空等也不要播占位文案
       if (beat.k === 'video' && !isVideo(`video/${beat.id}`)) { this.i++; continue; }
+      // 旁白保留字幕，不朗读、不自动推进（等玩家点击）。
       this.showBeat(beat);
       this.i++;
       this.schedule(beat);
@@ -1372,6 +1372,8 @@ class ScenePlayer {
   private showExit(): void {
     if (this.exited) return;
     this.exited = true;
+    this.waitingClick = false;
+    this.host.classList.remove('waiting-click');
     window.clearTimeout(this.playTimer);
     this.playbar.remove();
     const exit = this.exit;

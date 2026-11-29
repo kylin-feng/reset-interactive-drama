@@ -1720,3 +1720,19 @@ body.edit-mode .video-waiting { display: flex; }
 
 /* 有原声视频的场次：只放视频，不叠字幕 */
 #app .screen.scene.video-only .subtitle-host { display: none; }
+
+/* 旁白节拍：只显示字幕，点击画面继续 */
+#app .screen.scene.waiting-click { cursor: pointer; }
+#app .screen.scene.waiting-click::after {
+  content: '点击继续';
+  position: absolute;
+  right: 26px;
+  bottom: calc(var(--bar, 30px) + 14px);
+  z-index: 7;
+  font-size: 11px;
+  letter-spacing: .22em;
+  color: #c9bfa9;
+  opacity: .8;
+  pointer-events: none;
+  animation: sub-in .3s ease;
+}
