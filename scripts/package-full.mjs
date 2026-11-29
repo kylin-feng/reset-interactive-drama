@@ -27,14 +27,9 @@ const dev = {};
 for (const id of IDS) dev[`video-scene/${id}`] = { src: `media/scene-${id}.mp4`, type: 'video/mp4' };
 for (const k of Object.keys(MAP)) dev[`video-ending/${k}`] = { src: `media/end-${k}.mp4`, type: 'video/mp4' };
 
-// 3) 打包用 media.json：场次镜头内联，结局走外部原片
+// 3) 打包用 media.json：场次与结局视频都走外部文件（三段剧中视频 33MB，内联会让 HTML 超 100MB）
 const inline = {};
-for (const id of IDS) {
-  inline[`video-scene/${id}`] = {
-    src: 'data:video/mp4;base64,' + readFileSync(`${SRC}/public/media/scene-${id}.mp4`).toString('base64'),
-    type: 'video/mp4',
-  };
-}
+for (const id of IDS) inline[`video-scene/${id}`] = { src: `media/scene-${id}.mp4`, type: 'video/mp4' };
 for (const k of Object.keys(MAP)) inline[`video-ending/${k}`] = { src: `media/end-${k}.mp4`, type: 'video/mp4' };
 
 writeFileSync(MEDIA_JSON, JSON.stringify(inline));
@@ -57,6 +52,7 @@ rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(`${STAGE}/media`, { recursive: true });
 copyFileSync(`${DIST}/index.html`, `${STAGE}/index.html`);
 for (const k of Object.keys(MAP)) copyFileSync(`${DIST}/media/end-${k}.mp4`, `${STAGE}/media/end-${k}.mp4`);
+for (const id of IDS) copyFileSync(`${DIST}/media/scene-${id}.mp4`, `${STAGE}/media/scene-${id}.mp4`);
 
 const zip = spawnSync(
   'powershell',
