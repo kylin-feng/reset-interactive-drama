@@ -8,7 +8,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync 
 const SRC = 'C:/Users/FengQ/Desktop/互动影游/RESET/game/重启RESET-电影感版/源码';
 const ORIG = 'C:/Users/FengQ/Downloads/reset-endings/四个结局';
 const OUT = 'C:/Users/FengQ/Desktop/互动影游/RESET/game/重启RESET-电影感版';
-const ZIP = `${OUT}/重启RESET-完整版-v5.6.0.zip`;
+const ZIP = `${OUT}/沉默的羔羊-完整版-v5.8.0.zip`;
 const MEDIA_JSON = `${SRC}/src/data/media.json`;
 const STAGE = `${OUT}/.pkg-full`;
 

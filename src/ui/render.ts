@@ -517,7 +517,7 @@ function cgForPhase(s: GameState): string[] | undefined {
 
 function statusBar(s: GameState, ctx: Ctx): HTMLElement {
   return el('header', { class: 'statusbar' },
-    el('div', { class: 'brand' }, '重启 RESET'),
+    el('div', { class: 'brand' }, '沉默的羔羊'),
     el('div', { class: 'chips' },
       chip(`RESET ${s.reset_count}/2`, s.reset_count > 0 ? 'hot' : ''),
       chip(s.ai_status === 'ONLINE' ? 'AI 在线' : 'AI 已注销', s.ai_status === 'ONLINE' ? '' : 'dead'),
@@ -650,10 +650,19 @@ function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
 
   return el('div', { class: 'title-screen' },
     bg,
+    // 海报式主标题：白 Brush「沉默的」+ 血色「羊」
+    el('header', { class: 'ts-hero' },
+      el('div', { class: 'ts-hero-left' },
+        el('div', { class: 'ts-eyebrow' }, '互动剧情影游'),
+        el('h1', { class: 'ts-title' },
+          el('span', { class: 'silent' }, '沉默的'),
+          el('span', { class: 'lamb' }, '羊')),
+        el('div', { class: 'ts-title-en' }, 'THE SILENT LAMB')),
+      el('div', { class: 'ts-tagline' },
+        el('div', {}, '当责任可以被重置，'),
+        el('div', {}, '真相会被', el('em', {}, '改写'), ' 几次？')),
+      el('div', { class: 'ts-case' }, 'CASE XH-0312 · 星海样衣')),
     el('aside', { class: 'ts-rail' },
-      el('div', { class: 'ts-brand' },
-        el('b', {}, '重启 RESET'),
-        el('small', {}, 'CASE XH-0312 · 星海样衣')),
       nav('▶', '继续游戏', null, start, true),
       nav('❖', '剧情树', `${p.seen.length} 节点`, () => openTreePanel(s)),
       nav('▣', '结局与 CG', `${p.endings.length}/${ENDING_KEYS.length}`, () => openArchive(s)),

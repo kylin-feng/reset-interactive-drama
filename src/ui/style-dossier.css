@@ -1650,3 +1650,70 @@ body.edit-mode .video-waiting { display: flex; }
   letter-spacing: .12em;
 }
 #app .ending-skip:hover { opacity: 1; }
+
+/* ================================================================
+   标题页海报头：沉默的羔羊（白 Brush + 血色「羊」）
+   ================================================================ */
+
+#app .title-screen {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#app .ts-rail,
+#app .ts-list,
+#app .ts-detail { grid-row: 2; }
+
+.ts-hero {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  flex-wrap: wrap;
+  padding: 0 2px 4px;
+}
+.ts-hero-left { display: flex; flex-direction: column; gap: 7px; }
+.ts-eyebrow { font-size: 10px; letter-spacing: .5em; color: #8f8471; }
+.ts-title {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  font-family: "STKaiti", "KaiTi", "Songti SC", "Noto Serif SC", serif;
+  font-weight: 900;
+  font-size: clamp(46px, 4.4vw, 74px);
+  line-height: .98;
+  letter-spacing: .02em;
+}
+.ts-title .silent {
+  color: #f5efe3;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, .9), 0 0 1px rgba(255, 255, 255, .55);
+}
+.ts-title .lamb {
+  margin-left: .01em;
+  font-size: 1.12em;
+  color: #d21b2b;
+  transform: skewX(-5deg);
+  text-shadow: 0 0 28px rgba(210, 27, 43, .6), 0 4px 16px rgba(0, 0, 0, .95);
+}
+.ts-title-en {
+  font-size: 10.5px;
+  letter-spacing: .58em;
+  color: #b8ac95;
+}
+.ts-tagline {
+  font-size: 12.5px;
+  line-height: 2;
+  letter-spacing: .08em;
+  color: #b3a792;
+}
+.ts-tagline em { font-style: normal; color: #d21b2b; }
+.ts-case {
+  margin-left: auto;
+  align-self: flex-end;
+  font-size: 10.5px;
+  letter-spacing: .16em;
+  color: #8a7f6c;
+}
+
+@media (max-width: 1100px) {
+  .ts-hero { gap: 14px; }
+  .ts-case { margin-left: 0; }
+}
