@@ -883,8 +883,9 @@ const VOICE_RATE: Partial<Record<CharId, number>> = {
   zhouye: 0.97, zhouning: 1.0, ai: 0.9, sys: 1.0,
 };
 
-/** 这些场次的视频自带原声（剧中原片）：播放时不再叠 TTS/旁白。 */
-const SCENE_HAS_AUDIO = new Set(['S01', 'S02', 'S11']);
+/** 这些场次的视频自带原声（剧中原片）：播放时不再叠 TTS/旁白。
+ *  S01 是无声的走秀后台镜头，仍需要角色配音。 */
+const SCENE_HAS_AUDIO = new Set(['S02', 'S03', 'S11']);
 
 let speechSeq = 0;
 let speechResolve: (() => void) | null = null;
@@ -1046,6 +1047,8 @@ class ScenePlayer {
     this.videoMode = !!this.host.querySelector('.stage-video.has-video') && !!this.sceneVideoEl;
     // 自带原声的场次（三段剧中原片）不再叠旁白/配音，开视频声音。
     this.suppressVoice = this.videoMode && SCENE_HAS_AUDIO.has(scene.id);
+    // 有原声视频的场次：只放视频，不叠字幕。
+    if (this.suppressVoice) this.host.classList.add('video-only');
     cancelSpeech();
     if (this.videoMode && this.sceneVideoEl) {
       const v = this.sceneVideoEl;
@@ -1107,8 +1110,18 @@ class ScenePlayer {
         });
         return;
       }
+    } else if (b.k === 'nar' && !this.suppressVoice) {
+      // 没有视频的场次：旁白要朗读，配合字幕。
+      const spoken = speakLine(b.text, 0.95, 1.0, VOICE_PREF.sys);
+      if (spoken) {
+        void spoken.then(() => {
+          if (this.paused || this.exited || !this.host.isConnected) return;
+          window.setTimeout(() => { if (this.host.isConnected) this.advance(); }, 220);
+        });
+        return;
+      }
     }
-    // 旁白与系统行只上字幕，不再配音（用户明确要求取消旁白朗读）。
+    // 系统行只上字幕，不朗读。
 
     const hold = b.k === 'panel' ? 2300 : b.k === 'video' ? 2600 : Math.min(3400, Math.max(1200, 800 + len * 38));
     const typing = len * Math.max(0, typingDelay());

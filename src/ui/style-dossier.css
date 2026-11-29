@@ -1717,3 +1717,6 @@ body.edit-mode .video-waiting { display: flex; }
   .ts-hero { gap: 14px; }
   .ts-case { margin-left: 0; }
 }
+
+/* 有原声视频的场次：只放视频，不叠字幕 */
+#app .screen.scene.video-only .subtitle-host { display: none; }
