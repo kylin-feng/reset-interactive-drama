@@ -656,7 +656,7 @@ function titleScreen(s: GameState, ctx: Ctx): HTMLElement {
         el('div', { class: 'ts-eyebrow' }, '互动剧情影游'),
         el('h1', { class: 'ts-title' },
           el('span', { class: 'silent' }, '沉默的'),
-          el('span', { class: 'lamb' }, '羊')),
+          el('span', { class: 'lamb' }, '羔羊')),
         el('div', { class: 'ts-title-en' }, 'THE SILENT LAMB')),
       el('div', { class: 'ts-tagline' },
         el('div', {}, '当责任可以被重置，'),
